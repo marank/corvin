@@ -17,6 +17,7 @@ from core.models import (
 )
 
 from .erechnung import build_xrechnung_xml
+from .fonts import font_face_css
 from .templates import ensure_default_template
 
 
@@ -112,6 +113,7 @@ def build_pdf_html(
     body: str,
     footer: str,
     css: str,
+    fonts: str = "",
 ) -> str:
     """Build the full HTML document used by WeasyPrint for PDF generation.
 
@@ -121,12 +123,15 @@ def build_pdf_html(
     template gives them (header_height, footer_height); the content flows in between
     over as many pages as it needs. A part may reach into the margins on purpose, e.g.
     a footer background pulled to the page edges with negative margins.
+
+    `fonts` holds @font-face rules for HTML previews (see services.fonts); PDFs leave it empty.
     """
     return f"""<!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8">
 <style>
+{fonts}
 {css}
 @page {{
   size: {template.page_width} {template.page_height};
@@ -168,8 +173,13 @@ html, body {{ margin: 0; }}
 </html>"""
 
 
-def render_document_html(template: DocumentTemplate, data: dict[str, Any], owner: User) -> str:
-    """Render a template's parts with the given variables into the full document."""
+def render_document_html(
+    template: DocumentTemplate, data: dict[str, Any], owner: User, *, web_fonts: bool = False
+) -> str:
+    """Render a template's parts with the given variables into the full document.
+
+    web_fonts: for browsers, which load the template's fonts from the server.
+    """
     context = Context(data)
     context["page"] = template_page_context(template, "invoice")
     context["text_blocks"] = text_block_context(owner, context)
@@ -180,7 +190,8 @@ def render_document_html(template: DocumentTemplate, data: dict[str, Any], owner
     # CSS is not HTML: a font like "Open Sans" must not arrive as &quot;Open Sans&quot;.
     context.autoescape = False
     css = Template(template.css).render(context)
-    return build_pdf_html(template, css=css, **body)
+    fonts = font_face_css([template.primary_font, template.secondary_font]) if web_fonts else ""
+    return build_pdf_html(template, css=css, fonts=fonts, **body)
 
 
 def write_pdf(html: str, owner: User, **options: Any) -> bytes:
@@ -257,7 +268,12 @@ def render_invoice_html(
     if template is None:
         template = invoice_template(invoice)
 
-    return render_document_html(template, default_template_context(invoice, for_pdf), invoice.owner)
+    return render_document_html(
+        template,
+        default_template_context(invoice, for_pdf),
+        invoice.owner,
+        web_fonts=not for_pdf,
+    )
 
 
 @override(settings.LANGUAGE_CODE)

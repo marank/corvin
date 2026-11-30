@@ -2355,6 +2355,43 @@
                 }
             }
         },
+        "/api/v1/document-fonts/{key}": {
+            "get": {
+                "operationId": "document_fonts_retrieve",
+                "description": "A font file from the server, for HTML previews of document templates.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "key",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "document-fonts"
+                ],
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "font/ttf": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1/document-templates/": {
             "get": {
                 "operationId": "document_templates_list",

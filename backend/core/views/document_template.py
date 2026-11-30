@@ -122,7 +122,9 @@ class DocumentTemplateViewSet(OwnedViewSet[DocumentTemplate]):
     def preview(self, request: Request, pk: str | None = None) -> HttpResponse:
         """Render the template with sample data (HTML)."""
         template = self._preview_template(request)
-        html = render_document_html(template, self._preview_data(request), request_user(request))
+        html = render_document_html(
+            template, self._preview_data(request), request_user(request), web_fonts=True
+        )
         return HttpResponse(html, content_type="text/html")
 
     @action(detail=True, methods=["get", "post"], url_path="preview-pdf")

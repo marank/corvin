@@ -11,6 +11,7 @@ from core.views.customer import (
     ContactViewSet,
     CustomerViewSet,
 )
+from core.views.document_font import DocumentFontView
 from core.views.document_template import DocumentTemplateViewSet
 from core.views.health import HealthView
 from core.views.hourly_rate import HourlyRateViewSet
@@ -71,5 +72,6 @@ urlpatterns = [
     path("settings/", CompanySettingsView.as_view()),
     path("settings/preview-number/", NumberPreviewView.as_view()),
     path("stats/dashboard", DashboardStatsView.as_view()),
+    path("document-fonts/<str:key>", DocumentFontView.as_view(), name="document-font"),
     path("", include(router.urls)),
 ]
