@@ -5,6 +5,8 @@ from typing import Any
 from django import template
 from django.template import Context
 from django.utils import timezone
+from django.utils.html import conditional_escape
+from django.utils.safestring import SafeString, mark_safe
 
 register = template.Library()
 
@@ -102,3 +104,12 @@ def display_money(context: Context, value: Any, currency: str | None = None) -> 
     if getattr(company, "currency_position", "after") == "before":
         return f"{marker}{space}{amount}"
     return f"{amount}{space}{marker}"
+
+
+@register.filter(needs_autoescape=True)
+def paragraphize(value: Any, autoescape: bool = True) -> SafeString:
+    """Each line of a text as its own <p>, so templates can space typed line breaks
+    apart from automatic ones. Empty lines are dropped."""
+    text = str(conditional_escape(value) if autoescape else value)
+    paragraphs = (line.strip() for line in text.splitlines())
+    return mark_safe("".join(f"<p>{line}</p>" for line in paragraphs if line))  # noqa: S308
