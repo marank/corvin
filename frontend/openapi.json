@@ -7162,6 +7162,292 @@
                 }
             }
         },
+        "/api/v1/tax-rules/": {
+            "get": {
+                "operationId": "tax_rules_list",
+                "description": "How invoices are taxed; the default applies to new invoices.",
+                "parameters": [
+                    {
+                        "name": "ordering",
+                        "required": false,
+                        "in": "query",
+                        "description": "Feld, das zum Sortieren der Ergebnisse verwendet werden soll.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "required": false,
+                        "in": "query",
+                        "description": "Eine Seitenzahl in der paginierten Ergebnismenge.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "required": false,
+                        "in": "query",
+                        "description": "Anzahl der pro Seite zurückzugebenden Ergebnisse.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "required": false,
+                        "in": "query",
+                        "description": "Ein Suchbegriff.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "tags": [
+                    "tax-rules"
+                ],
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedTaxRuleList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "tax_rules_create",
+                "description": "How invoices are taxed; the default applies to new invoices.",
+                "tags": [
+                    "tax-rules"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TaxRuleRequest"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TaxRuleRequest"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TaxRuleRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TaxRule"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/tax-rules/{id}/": {
+            "get": {
+                "operationId": "tax_rules_retrieve",
+                "description": "How invoices are taxed; the default applies to new invoices.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "description": "Ein UUID-String, der tax rule identifiziert.",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "tax-rules"
+                ],
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TaxRule"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "put": {
+                "operationId": "tax_rules_update",
+                "description": "How invoices are taxed; the default applies to new invoices.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "description": "Ein UUID-String, der tax rule identifiziert.",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "tax-rules"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TaxRuleRequest"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TaxRuleRequest"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TaxRuleRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TaxRule"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "tax_rules_partial_update",
+                "description": "How invoices are taxed; the default applies to new invoices.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "description": "Ein UUID-String, der tax rule identifiziert.",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "tax-rules"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedTaxRuleRequest"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedTaxRuleRequest"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedTaxRuleRequest"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TaxRule"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "tax_rules_destroy",
+                "description": "How invoices are taxed; the default applies to new invoices.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "description": "Ein UUID-String, der tax rule identifiziert.",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "tax-rules"
+                ],
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
         "/api/v1/text-blocks/": {
             "get": {
                 "operationId": "text_blocks_list",
@@ -9477,14 +9763,6 @@
                         "format": "uri",
                         "nullable": true
                     },
-                    "default_vat_rate": {
-                        "type": "string",
-                        "format": "decimal",
-                        "pattern": "^-?\\d{0,3}(?:\\.\\d{0,2})?$"
-                    },
-                    "vat_enabled": {
-                        "type": "boolean"
-                    },
                     "numbering_schemes": {},
                     "payment_terms_days": {
                         "type": "integer",
@@ -9642,14 +9920,6 @@
                         "type": "string",
                         "format": "binary",
                         "nullable": true
-                    },
-                    "default_vat_rate": {
-                        "type": "string",
-                        "format": "decimal",
-                        "pattern": "^-?\\d{0,3}(?:\\.\\d{0,2})?$"
-                    },
-                    "vat_enabled": {
-                        "type": "boolean"
                     },
                     "numbering_schemes": {},
                     "payment_terms_days": {
@@ -9847,6 +10117,11 @@
                         "type": "string",
                         "format": "decimal",
                         "pattern": "^-?\\d{0,3}(?:\\.\\d{0,2})?$",
+                        "nullable": true
+                    },
+                    "tax_rule_id": {
+                        "type": "string",
+                        "format": "uuid",
                         "nullable": true
                     },
                     "template_id": {
@@ -10910,6 +11185,23 @@
                         "format": "decimal",
                         "pattern": "^-?\\d{0,3}(?:\\.\\d{0,2})?$"
                     },
+                    "tax_rule": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "tax_category": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/TaxCategoryEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "tax_note": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "currency": {
                         "type": "string",
                         "maxLength": 3
@@ -11030,6 +11322,8 @@
                     "remaining",
                     "sent_at",
                     "subtotal",
+                    "tax_category",
+                    "tax_note",
                     "total",
                     "updated_at",
                     "vat_amount"
@@ -11330,6 +11624,11 @@
                         "type": "string",
                         "format": "decimal",
                         "pattern": "^-?\\d{0,3}(?:\\.\\d{0,2})?$"
+                    },
+                    "tax_rule": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
                     },
                     "currency": {
                         "type": "string",
@@ -12453,6 +12752,37 @@
                     }
                 }
             },
+            "PaginatedTaxRuleList": {
+                "type": "object",
+                "required": [
+                    "count",
+                    "results"
+                ],
+                "properties": {
+                    "count": {
+                        "type": "integer",
+                        "example": 123
+                    },
+                    "next": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?page=4"
+                    },
+                    "previous": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?page=2"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/TaxRule"
+                        }
+                    }
+                }
+            },
             "PaginatedTextBlockList": {
                 "type": "object",
                 "required": [
@@ -13041,6 +13371,11 @@
                         "format": "decimal",
                         "pattern": "^-?\\d{0,3}(?:\\.\\d{0,2})?$"
                     },
+                    "tax_rule": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
                     "currency": {
                         "type": "string",
                         "minLength": 1,
@@ -13328,6 +13663,31 @@
                         "type": "integer",
                         "maximum": 2147483647,
                         "minimum": 0
+                    }
+                }
+            },
+            "PatchedTaxRuleRequest": {
+                "type": "object",
+                "description": "Sets owner from the request and scopes FK fields to the owner.",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                    },
+                    "category": {
+                        "$ref": "#/components/schemas/TaxCategoryEnum"
+                    },
+                    "rate": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,3}(?:\\.\\d{0,2})?$"
+                    },
+                    "note": {
+                        "type": "string"
+                    },
+                    "is_default": {
+                        "type": "boolean"
                     }
                 }
             },
@@ -14150,6 +14510,92 @@
                 ],
                 "type": "string",
                 "description": "* `open` - Open\n* `in_progress` - In progress\n* `done` - Done"
+            },
+            "TaxCategoryEnum": {
+                "enum": [
+                    "S",
+                    "Z",
+                    "E",
+                    "AE",
+                    "K",
+                    "G",
+                    "O"
+                ],
+                "type": "string",
+                "description": "* `S` - Standard rate\n* `Z` - Zero rated\n* `E` - Exempt from tax\n* `AE` - Reverse charge\n* `K` - Intra-community supply\n* `G` - Export outside the EU\n* `O` - Not subject to VAT"
+            },
+            "TaxRule": {
+                "type": "object",
+                "description": "Sets owner from the request and scopes FK fields to the owner.",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "readOnly": true
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 100
+                    },
+                    "category": {
+                        "$ref": "#/components/schemas/TaxCategoryEnum"
+                    },
+                    "rate": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,3}(?:\\.\\d{0,2})?$"
+                    },
+                    "note": {
+                        "type": "string"
+                    },
+                    "is_default": {
+                        "type": "boolean"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "updated_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "created_at",
+                    "id",
+                    "name",
+                    "updated_at"
+                ]
+            },
+            "TaxRuleRequest": {
+                "type": "object",
+                "description": "Sets owner from the request and scopes FK fields to the owner.",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                    },
+                    "category": {
+                        "$ref": "#/components/schemas/TaxCategoryEnum"
+                    },
+                    "rate": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,3}(?:\\.\\d{0,2})?$"
+                    },
+                    "note": {
+                        "type": "string"
+                    },
+                    "is_default": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "name"
+                ]
             },
             "TextBlock": {
                 "type": "object",

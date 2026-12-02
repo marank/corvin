@@ -1,4 +1,5 @@
 import { api, type Page } from './client'
+import type { components } from './schema'
 
 export interface Address {
   id: string
@@ -226,6 +227,10 @@ export interface Invoice {
   due_date: string | null
   status: string
   vat_rate: number
+  // The tax rule as the invoice copied it: its category (EN 16931) and note.
+  tax_rule: string | null
+  tax_category: TaxCategory
+  tax_note: string
   currency: string
   e_invoice_format: string
   notes: string
@@ -435,6 +440,25 @@ export interface TravelRate {
   valid_to: string | null
 }
 
+export type TaxCategory = components['schemas']['TaxCategoryEnum']
+
+// How invoices are taxed; only the standard rate (S) charges tax.
+export interface TaxRule {
+  id: string
+  name: string
+  category: TaxCategory
+  rate: number
+  note: string
+  is_default: boolean
+}
+
+export const taxRulesApi = {
+  list: (params = '') => api.get<Page<TaxRule>>(`${base}/tax-rules/?${params}`),
+  create: (d: Partial<TaxRule>) => api.post<TaxRule>(`${base}/tax-rules/`, d),
+  update: (id: string, d: Partial<TaxRule>) => api.put<TaxRule>(`${base}/tax-rules/${id}/`, d),
+  remove: (id: string) => api.delete(`${base}/tax-rules/${id}/`),
+}
+
 export const travelRatesApi = {
   list: (params = '') => api.get<Page<TravelRate>>(`${base}/travel-rates/?${params}`),
   create: (d: Partial<TravelRate>) => api.post<TravelRate>(`${base}/travel-rates/`, d),
@@ -478,9 +502,11 @@ export interface ConsolidateRequest {
   travel?: { visit_id: string; description?: string | null }[]
   e_invoice_format?: string
   extra_lines?: Partial<LineItem>[]
-  // Omitted: today, issue date + payment terms, the company's rate, the assigned template.
+  // Omitted: today, issue date + payment terms, the default tax rule, the assigned template.
   issue_date?: string
   due_date?: string
+  tax_rule_id?: string | null
+  // A standard rule's rate, if not the rule's own.
   vat_rate?: number
   template_id?: string | null
   notes?: string

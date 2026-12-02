@@ -10,6 +10,7 @@ from django.utils.translation import gettext as _
 from core.models import BankAccount, CompanySettings, Invoice
 
 from .pdf import document_context
+from .tax import default_tax_rule, tax_fields
 
 
 def _sample_bank_account(owner: User) -> BankAccount | SimpleNamespace:
@@ -45,7 +46,9 @@ def sample_template_context(owner: User, for_pdf: bool = False) -> dict[str, Any
         )
     ]
     subtotal = sum(item.total for item in items)
-    vat_amount = subtotal * Decimal("0.19")
+    # Taxed like the owner's invoices: the default rule.
+    tax = tax_fields(default_tax_rule(owner))
+    vat_amount = (subtotal * tax["vat_rate"] / 100).quantize(Decimal("0.01"))
     today = timezone.localdate()
     customer = SimpleNamespace(
         number="K-1001",
@@ -66,7 +69,9 @@ def sample_template_context(owner: User, for_pdf: bool = False) -> dict[str, Any
         due_date=today + timedelta(days=14),
         status=Invoice.Status.DRAFT,
         subtotal=subtotal,
-        vat_rate=Decimal(19),
+        vat_rate=tax["vat_rate"],
+        tax_category=tax["tax_category"],
+        tax_note=tax["tax_note"],
         vat_amount=vat_amount,
         total=subtotal + vat_amount,
         currency="EUR",

@@ -233,6 +233,27 @@
     "statuses": { "open": "Nicht abgerechnet", "invoiced": "Abgerechnet" },
     "entries": "{n} Eintrag | {n} Einträge"
   },
+  "taxRules": {
+    "title": "Steuerregeln",
+    "newRule": "Neue Steuerregel",
+    "editRule": "Steuerregel bearbeiten",
+    "rule": "Steuerregel",
+    "category": "Art",
+    "categories": {
+      "S": "Normalsatz",
+      "Z": "Nullsatz",
+      "E": "Steuerfrei",
+      "AE": "Reverse Charge",
+      "K": "Innergemeinschaftlich",
+      "G": "Ausfuhr",
+      "O": "Nicht steuerbar"
+    },
+    "rate": "Steuersatz (%)",
+    "note": "Hinweis auf der Rechnung",
+    "default": "Standard",
+    "taxation": "Besteuerung",
+    "isDefault": "Standard für neue Rechnungen"
+  },
   "travel": {
     "rates": "Anfahrtssätze",
     "newRate": "Neuer Anfahrtssatz",
@@ -515,8 +536,6 @@
     "companyDefault": "Unternehmensstandard",
     "paymentTerms": "Standard-Zahlungsziel (Tage)",
     "customerPaymentTerms": "Zahlungsziel (Tage)",
-    "vatEnabled": "Umsatzsteuer berechnen",
-    "defaultVat": "Standard-MwSt. (%)",
     "dateFormat": "Datumsformat",
     "timeFormat": "Zeitformat",
     "decimalSeparator": "Dezimaltrennzeichen",

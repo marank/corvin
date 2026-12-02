@@ -18,6 +18,7 @@ from .payment import Payment
 from .project import Project
 from .support_contract import SupportContract
 from .task import Task
+from .tax_rule import TaxRule
 from .text_block import TextBlock
 from .time_entry import TimeEntry
 from .time_entry_break import TimeEntryBreak
@@ -46,6 +47,7 @@ __all__ = [
     "Project",
     "SupportContract",
     "Task",
+    "TaxRule",
     "TextBlock",
     "TimeEntry",
     "TimeEntryBreak",

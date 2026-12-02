@@ -25,6 +25,7 @@ from core.models import (
     InvoiceLineItem,
     OnSiteVisit,
     Project,
+    TaxRule,
     TimeEntry,
 )
 
@@ -41,6 +42,7 @@ from .consolidation import (
     spec_entry_ids,
 )
 from .number_changes import validate_number_change
+from .tax import changed_tax
 from .travel import TravelLineSpec, travel_description, travel_lines
 
 # Tried in this order when recovering an older draft's grouping; the first with most
@@ -138,6 +140,8 @@ def update_draft(
     extra_lines: list[Line] | None = None,
     travel: list[TravelLineSpec] | None = None,
     vat_rate: Decimal | None = None,
+    tax_rule: TaxRule | None = None,
+    tax_rule_given: bool = False,
     template: DocumentTemplate | None = None,
     contacts: Iterable[Contact] | None = None,
     bank_account: BankAccount | None = None,
@@ -185,8 +189,9 @@ def update_draft(
     defaults = header_defaults(customer, company, invoice.issue_date)
     invoice.project = project or only_project(lines)
     invoice.due_date = due_date or defaults["due_date"]
-    if vat_rate is not None:
-        invoice.vat_rate = vat_rate
+    changes = changed_tax(invoice, rule=tax_rule, rule_given=tax_rule_given, vat_rate=vat_rate)
+    for field, value in changes.items():
+        setattr(invoice, field, value)
     invoice.notes = notes
     invoice.e_invoice_format = e_invoice_format or invoice.e_invoice_format
     invoice.template = template

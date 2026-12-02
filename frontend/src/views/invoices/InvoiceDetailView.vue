@@ -473,8 +473,13 @@ async function addPayment() {
               <dd>{{ t(`invoices.eInvoiceFormats.${invoice.e_invoice_format}`) }}</dd>
             </div>
             <div>
-              <dt class="text-surface-500">{{ t('invoices.vatRate') }}</dt>
-              <dd><AppNumberDisplay :value="invoice.vat_rate" :maximum-fraction-digits="2" /> %</dd>
+              <dt class="text-surface-500">{{ t('taxRules.taxation') }}</dt>
+              <dd>
+                {{ t(`taxRules.categories.${invoice.tax_category}`) }}
+                <template v-if="invoice.tax_category === 'S'">
+                  · <AppNumberDisplay :value="invoice.vat_rate" :maximum-fraction-digits="2" /> %
+                </template>
+              </dd>
             </div>
             <div v-if="invoice.notes" class="col-span-2">
               <dt class="text-surface-500">{{ t('common.notes') }}</dt>

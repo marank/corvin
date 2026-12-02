@@ -20,6 +20,8 @@ import {
   customer,
   invoice,
   project,
+  smallBusiness,
+  taxRule,
   template,
   timeEntry,
   visit,
@@ -112,10 +114,9 @@ function backend() {
   )
   api.get('/bank-accounts/', page([bankAccount()]))
   api.get('/document-templates/', page([template()]))
+  api.get('/tax-rules/', page([taxRule(), smallBusiness()]))
   api.get('/settings/', {
     payment_terms_days: 14,
-    vat_enabled: true,
-    default_vat_rate: '19.00',
     default_bank_account: null,
   })
   api.get('/time-tracking/', page(entries))
@@ -257,6 +258,7 @@ describe('InvoiceCreateView', () => {
       entry_ids: ['te-1', 'te-2'],
       travel: [],
       group_by: 'day',
+      tax_rule_id: 'tax-1',
       vat_rate: 19,
       issue_date: '2026-11-23',
       due_date: '2026-12-07',
@@ -351,6 +353,24 @@ describe('InvoiceCreateView', () => {
       template_id: template().id,
       notes: 'Thanks!',
     })
+  })
+
+  it('taxes the invoice by the chosen rule', async () => {
+    const api = backend()
+    await open()
+    await click(screen.button(t('invoices.addLine')))
+    await type(screen.root.querySelector<HTMLTextAreaElement>('tbody tr textarea')!, 'Domain')
+    await waitForPreview()
+    // The default rule, with its rate.
+    expect(lastPreview(api)).toMatchObject({ tax_rule_id: 'tax-1', vat_rate: 19 })
+
+    await click(screen.button(t('invoices.showMore')))
+    await choose(screen.field(t('taxRules.rule')), smallBusiness().name)
+    // Exempt: no rate to set or send.
+    expect(() => screen.field(t('invoices.vatRate'))).toThrow()
+    await waitForPreview()
+    expect(lastPreview(api).tax_rule_id).toBe('tax-2')
+    expect(lastPreview(api)).not.toHaveProperty('vat_rate')
   })
 
   it('adds own lines to the invoice', async () => {

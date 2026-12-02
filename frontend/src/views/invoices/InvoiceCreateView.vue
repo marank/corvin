@@ -32,6 +32,7 @@ import {
   customersApi,
   settingsApi,
   invoicesApi,
+  taxRulesApi,
   templatesApi,
   timeTrackingApi,
   type BankAccount,
@@ -39,6 +40,7 @@ import {
   type ConsolidateRequest,
   type Contact,
   type DocumentTemplate,
+  type TaxRule,
   type TimeEntry,
 } from '../../api'
 import { ApiError } from '../../api/client'
@@ -105,8 +107,18 @@ const dueDate = computed({
     ownDueDate.value = value && value !== suggestedDueDate.value ? value : null
   },
 })
-const defaultVatRate = ref(0)
+// The default rule first; a standard rule's rate can be changed per invoice.
+const taxRules = ref<TaxRule[]>([])
+const defaultTaxRuleId = ref<string | null>(null)
+const taxRuleId = ref<string | null>(null)
+const taxRule = computed(() => taxRules.value.find((rule) => rule.id === taxRuleId.value))
+const chargesTax = computed(() => (taxRule.value?.category ?? 'S') === 'S')
 const vatRate = ref(0)
+const ruleRate = (rule: TaxRule | undefined) => (rule ? Number(rule.rate) : 19)
+function chooseTaxRule(id: string | null) {
+  taxRuleId.value = id
+  vatRate.value = ruleRate(taxRule.value)
+}
 const templates = ref<DocumentTemplate[]>([])
 // Empty: the template assigned to invoices in the settings.
 const templateId = ref<string | null>(null)
@@ -118,7 +130,8 @@ const moreDeviates = computed(
   () =>
     bankAccountId.value !== defaultBankAccountId.value ||
     eInvoiceFormat.value !== defaultEInvoiceFormat.value ||
-    vatRate.value !== defaultVatRate.value ||
+    taxRuleId.value !== defaultTaxRuleId.value ||
+    vatRate.value !== ruleRate(taxRule.value) ||
     !!templateId.value ||
     !!notes.value.trim(),
 )
@@ -157,17 +170,19 @@ function addOwnLine() {
 }
 
 const companyLoaded = (async () => {
-  const [accounts, company, templatePage] = await Promise.all([
+  const [accounts, company, templatePage, rulePage] = await Promise.all([
     bankAccountsApi.list(),
     settingsApi.get(),
     templatesApi.list('page_size=500&ordering=name'),
+    taxRulesApi.list('page_size=500'),
   ])
   bankAccounts.value = accounts.results.filter((account) => account.is_active)
   templates.value = templatePage.results
   companyBankAccountId.value = (company.default_bank_account as string | null) ?? null
   companyPaymentTerms.value = (company.payment_terms_days as number | undefined) ?? 14
-  defaultVatRate.value = company.vat_enabled === false ? 0 : Number(company.default_vat_rate ?? 19)
-  vatRate.value = defaultVatRate.value
+  taxRules.value = rulePage.results
+  defaultTaxRuleId.value = taxRules.value[0]?.id ?? null
+  chooseTaxRule(defaultTaxRuleId.value)
 })()
 
 watch(customerId, async (value) => {
@@ -218,6 +233,7 @@ async function loadDraft(id: string) {
   eInvoiceFormat.value = invoice.e_invoice_format
   issueDate.value = invoice.issue_date
   dueDate.value = invoice.due_date
+  taxRuleId.value = invoice.tax_rule
   vatRate.value = Number(invoice.vat_rate)
   templateId.value = invoice.template
   notes.value = invoice.notes
@@ -404,7 +420,9 @@ const previewRequestBody = computed<ConsolidateRequest | null>(() => {
     entry_ids: billedIds.value,
     travel: trips.specs(texts.value),
     group_by: groupBy.value,
-    vat_rate: vatRate.value,
+    // Omitted (none chosen): the default, or what a draft has.
+    ...(taxRuleId.value ? { tax_rule_id: taxRuleId.value } : {}),
+    ...(chargesTax.value ? { vat_rate: vatRate.value } : {}),
     extra_lines: ownLines.value
       .filter((line) => line.description.trim())
       .map(({ description, quantity, unit, unit_price }) => ({
@@ -509,6 +527,7 @@ const { markSaved } = useUnsavedChanges(
     dueDate: ownDueDate.value,
     bankAccount: bankAccountId.value,
     eInvoice: eInvoiceFormat.value,
+    taxRule: taxRuleId.value,
     vatRate: vatRate.value,
     template: templateId.value,
     notes: notes.value,
@@ -522,7 +541,7 @@ const { markSaved } = useUnsavedChanges(
 )
 
 if (invoiceId) void loadDraft(invoiceId)
-// The defaults filled in after loading (VAT rate, bank account, contacts) are no changes.
+// The defaults filled in after loading (tax rule, bank account, contacts) are no changes.
 else void Promise.all([companyLoaded, loadCustomer(customerId.value)]).then(markSaved)
 
 // Created as shown: these entries under these texts, and the own lines.
@@ -656,7 +675,18 @@ async function create() {
               class="w-full"
             />
           </AppFormField>
-          <AppFormField :label="t('invoices.vatRate')">
+          <AppFormField :label="t('taxRules.rule')">
+            <Select
+              :model-value="taxRuleId"
+              :options="taxRules"
+              option-label="name"
+              option-value="id"
+              class="w-full"
+              :pt="{ label: { 'aria-label': t('taxRules.rule') } }"
+              @update:model-value="chooseTaxRule"
+            />
+          </AppFormField>
+          <AppFormField v-if="chargesTax" :label="t('invoices.vatRate')">
             <InputNumber
               v-model="vatRate"
               :min="0"

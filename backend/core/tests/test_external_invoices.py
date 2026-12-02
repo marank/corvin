@@ -69,9 +69,7 @@ def test_an_external_invoice_is_recorded_as_issued(client, customer, project, ma
 
 
 @pytest.mark.django_db
-def test_without_vat_the_amount_is_all(client, user, customer):
-    user.company_settings.vat_enabled = False
-    user.company_settings.save()
+def test_without_vat_the_amount_is_all(client, user, customer, small_business):
     r = _upload(client, customer, net="250.00", vat_rate="19")
     invoice = Invoice.objects.get(pk=r.json()["id"])
     assert (invoice.vat_rate, invoice.total) == (Decimal(0), Decimal(250))

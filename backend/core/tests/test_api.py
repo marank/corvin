@@ -329,12 +329,13 @@ def test_invoice_contacts_default_and_override(client, user, customer):
 
 
 @pytest.mark.django_db
-def test_invoice_uses_vat_setting_and_customer_payment_terms(client, user, customer):
+def test_invoice_uses_vat_setting_and_customer_payment_terms(
+    client, user, customer, small_business
+):
     settings = user.company_settings
-    settings.vat_enabled = False
     settings.payment_terms_days = 30
     settings.currency = "USD"
-    settings.save(update_fields=["vat_enabled", "payment_terms_days", "currency"])
+    settings.save(update_fields=["payment_terms_days", "currency"])
     customer.payment_terms_days = 7
     customer.save(update_fields=["payment_terms_days"])
 

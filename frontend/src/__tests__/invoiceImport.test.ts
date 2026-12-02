@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest'
 import InvoiceImportView from '../views/invoices/InvoiceImportView.vue'
 import { mockApi, page, reply } from './helpers/api'
 import { choose, click, screen, type } from './helpers/dom'
-import { customer, invoice, project, timeEntry } from './helpers/fixtures'
+import { customer, invoice, project, smallBusiness, taxRule, timeEntry } from './helpers/fixtures'
 import { render, settle, t } from './helpers/render'
 
 function backend(vatEnabled = true) {
   const api = mockApi()
   api.get('/customers/', page([customer()]))
   api.get('/projects/', page([project()]))
-  api.get('/settings/', { vat_enabled: vatEnabled, default_vat_rate: '19.00' })
+  api.get('/tax-rules/', page([vatEnabled ? taxRule() : smallBusiness({ is_default: true })]))
   api.get(
     '/time-tracking/',
     page([timeEntry(), timeEntry({ id: 'te-2', description: 'Hosting', duration_minutes: 60 })]),

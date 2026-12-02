@@ -36,6 +36,7 @@ import { useFormattingStore } from '../../stores/formatting'
 import { useSettingsStore } from '../../stores/settings'
 import { currencies } from '../../currencies'
 import HourlyRateList from '../../components/HourlyRateList.vue'
+import TaxRuleList from '../../components/TaxRuleList.vue'
 import TravelRateList from '../../components/TravelRateList.vue'
 import { tableStateKeys } from '../../tableStateKeys'
 import {
@@ -395,19 +396,8 @@ async function save() {
                 <AppFormField field="vat_id" :label="t('settings.vatId')"
                   ><InputText v-model="form.vat_id as string" class="w-full"
                 /></AppFormField>
-                <AppCheckboxField
-                  v-model="form.vat_enabled as boolean"
-                  :label="t('settings.vatEnabled')"
-                />
-                <AppFormField field="default_vat_rate" :label="t('settings.defaultVat')"
-                  ><InputNumber
-                    v-model="form.default_vat_rate as number"
-                    :min="0"
-                    :min-fraction-digits="2"
-                    class="w-full"
-                    :disabled="form.vat_enabled === false"
-                /></AppFormField>
               </div>
+              <TaxRuleList class="mt-6" />
             </fieldset>
 
             <fieldset class="border-t border-surface-200 dark:border-surface-700 pt-4">

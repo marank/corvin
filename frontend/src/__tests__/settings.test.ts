@@ -18,15 +18,13 @@ import {
   type,
   within,
 } from './helpers/dom'
-import { bankAccount, rate } from './helpers/fixtures'
+import { bankAccount, rate, smallBusiness, taxRule } from './helpers/fixtures'
 import { render, settle, t } from './helpers/render'
 import { NOW } from './helpers/time'
 
 const settings = {
   company_name: 'Corvin IT',
   email: 'info@corvin.example',
-  vat_enabled: true,
-  default_vat_rate: 19,
   currency: 'EUR',
   currency_display: 'symbol',
   default_bank_account: 'bank-1',
@@ -59,6 +57,7 @@ function backend(images: CompanyImage[] = []) {
   api.get('/company-contacts/', page([]))
   api.get('/company-images/', page(images))
   api.get('/hourly-rates/', page([rate()]))
+  api.get('/tax-rules/', page([taxRule(), smallBusiness()]))
   api.post('/settings/preview-number/', (call) => {
     const body = call.body as { entity: string; format: string }
     return { preview: `${body.format.replace(/\{counter(:\d)?\}/, '0042')}` }
@@ -117,12 +116,30 @@ describe('SettingsProfileView', () => {
     expect(screen.field('Postal code')).toBeTruthy()
   })
 
-  it('locks the VAT rate while VAT is off', async () => {
-    backend()
+  it('lists the tax rules and adds one without a rate unless it charges tax', async () => {
+    const { api } = backend()
+    api.post('/tax-rules/', smallBusiness({ id: 'tax-3', name: 'Österreich' }))
     await open()
-    expect(screen.input(t('settings.defaultVat')).disabled).toBe(false)
-    await toggleCheckbox(screen.checkbox(t('settings.vatEnabled')))
-    expect(screen.input(t('settings.defaultVat')).disabled).toBe(true)
+    expect(screen.row('Kleinunternehmer').textContent).toContain(t('taxRules.categories.E'))
+    const isDefault = (name: string) =>
+      !!screen.row(name).querySelector(`[aria-label="${t('taxRules.default')}"]`)
+    expect([isDefault('Regelbesteuerung'), isDefault('Kleinunternehmer')]).toEqual([true, false])
+
+    await click(screen.button(t('taxRules.newRule')))
+    const modal = dialog(t('taxRules.newRule'))
+    await type(modal.input(t('common.name')), 'Österreich')
+    expect(modal.input(t('taxRules.rate'))).toBeTruthy()
+    await choose(modal.field(t('taxRules.category')), t('taxRules.categories.E'))
+    expect(() => modal.field(t('taxRules.rate'))).toThrow()
+    await type(modal.input(t('taxRules.note')), 'Kleinunternehmer gem. § 6 UStG')
+    await click(modal.button(t('common.save')))
+    expect(api.lastBody('POST', '/tax-rules/')).toEqual({
+      name: 'Österreich',
+      category: 'E',
+      rate: 0,
+      note: 'Kleinunternehmer gem. § 6 UStG',
+      is_default: false,
+    })
   })
 
   it('asks before leaving with unsaved changes', async () => {

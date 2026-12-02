@@ -74,7 +74,7 @@ def generate_invoice(contract: SupportContract) -> Invoice:
         contract=contract,
         issue_date=issue_date,
         due_date=defaults["due_date"],
-        vat_rate=defaults["vat_rate"],
+        **defaults["tax"],
         currency=defaults["currency"],
         e_invoice_format=defaults["e_invoice_format"],
         template=contract.template,

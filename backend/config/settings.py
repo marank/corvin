@@ -202,6 +202,7 @@ SPECTACULAR_SETTINGS = {
         "MailKindEnum": "core.models.MailTemplate.Kind",
         "InvoiceMailStatusEnum": "core.models.InvoiceMail.Status",
         "TravelRateKindEnum": "core.models.TravelRate.Kind",
+        "TaxCategoryEnum": "core.models.TaxRule.Category",
     },
 }
 

@@ -20,7 +20,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.serializers import BaseSerializer
 
-from core.models import CompanySettings, Invoice, InvoiceLineItem, MailTemplate
+from core.models import CompanySettings, Invoice, InvoiceLineItem, MailTemplate, TaxRule
 from core.request_helpers import request_user
 from core.serializers import (
     InvoiceMailDetailSerializer,
@@ -37,6 +37,7 @@ from core.services.erechnung import build_xrechnung_xml
 from core.services.external_invoices import import_external_invoice
 from core.services.mailer import default_recipients, queue_invoice_email, render_invoice_mail
 from core.services.pdf import render_invoice_html, render_invoice_pdf
+from core.services.tax import changed_tax, tax_fields
 from core.services.time_report import render_time_report_pdf
 
 from .base import OwnedViewSet
@@ -88,6 +89,8 @@ class ConsolidateSerializer(serializers.Serializer[Any]):
     vat_rate = serializers.DecimalField(
         max_digits=5, decimal_places=2, min_value=Decimal(0), required=False, allow_null=True
     )
+    # Omitted: the default tax rule (a draft keeps its own). The rule's rate unless vat_rate.
+    tax_rule_id = serializers.UUIDField(required=False, allow_null=True)
     template_id = serializers.UUIDField(required=False, allow_null=True)
     notes = serializers.CharField(required=False, allow_blank=True)
     # Editing a draft only: its number, corrected by hand (omitted: unchanged).
@@ -174,6 +177,15 @@ class EmailDraftSerializer(serializers.Serializer[Any]):
     html = serializers.CharField()
 
 
+def _tax_rule(owner: Any, pk: Any) -> TaxRule | None:
+    if pk is None:
+        return None
+    rule = TaxRule.objects.filter(owner=owner, pk=pk).first()
+    if rule is None:
+        raise ValidationError({"tax_rule_id": _("Invalid tax rule.")})
+    return rule
+
+
 def _validation_detail(error: DjangoValidationError) -> dict[str, Any]:
     if hasattr(error, "error_dict"):
         return error.message_dict
@@ -235,9 +247,14 @@ class InvoiceViewSet(OwnedViewSet[Invoice]):
         owner = request_user(self.request)
         company: CompanySettings | None = getattr(owner, "company_settings", None)
         customer = serializer.validated_data["customer"]
-        open_fields = header_defaults(customer, company, serializer.validated_data["issue_date"])
+        data = serializer.validated_data
+        open_fields = header_defaults(customer, company, data["issue_date"])
+        tax = tax_fields(
+            data.get("tax_rule") or open_fields.pop("tax")["tax_rule"], data.get("vat_rate")
+        )
         defaults: dict[str, Any] = {
-            **{k: v for k, v in open_fields.items() if k not in serializer.validated_data},
+            **{k: v for k, v in open_fields.items() if k not in data},
+            **tax,
             "owner": owner,
             "number": next_number(
                 owner,
@@ -262,7 +279,14 @@ class InvoiceViewSet(OwnedViewSet[Invoice]):
         if customer is not None and customer.id != invoice.customer_id:
             # Its time entries and contacts belong to the original customer.
             raise ValidationError({"customer": _("The customer of an invoice cannot be changed.")})
-        serializer.save().recalc_totals()
+        data = serializer.validated_data
+        tax = changed_tax(
+            invoice,
+            rule=data.get("tax_rule"),
+            rule_given="tax_rule" in data,
+            vat_rate=data.get("vat_rate"),
+        )
+        serializer.save(**tax).recalc_totals()
 
     def perform_destroy(self, instance: Invoice) -> None:
         if instance.status != Invoice.Status.DRAFT:
@@ -321,6 +345,8 @@ class InvoiceViewSet(OwnedViewSet[Invoice]):
             "e_invoice_format": d.get("e_invoice_format"),
             "extra_lines": d.get("extra_lines"),
             "vat_rate": d.get("vat_rate"),
+            "tax_rule": _tax_rule(owner, d.get("tax_rule_id")),
+            "tax_rule_given": "tax_rule_id" in d,
             "template": template,
             "issue_date": d.get("issue_date"),
             "due_date": d.get("due_date"),
@@ -332,6 +358,7 @@ class InvoiceViewSet(OwnedViewSet[Invoice]):
     def consolidate(self, request: Request) -> Response:
         args = self._consolidation_args(request)
         args.pop("number")  # a new invoice gets the next number of its scheme
+        args.pop("tax_rule_given")
         try:
             invoice = consolidate(**args)
         except DjangoValidationError as e:
@@ -357,6 +384,7 @@ class InvoiceViewSet(OwnedViewSet[Invoice]):
             "due_date",
             "notes",
             "number",
+            "tax_rule_given",
         ):
             args.pop(key)
         try:

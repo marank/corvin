@@ -54,6 +54,7 @@ export function templateVariableGroups(
         'subtotal',
         'vat_rate',
         'vat_amount',
+        'tax_note',
         'total',
         'currency',
         'notes',

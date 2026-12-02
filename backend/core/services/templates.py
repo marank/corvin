@@ -32,11 +32,11 @@ DEFAULT_BODY = """<div class="sender">{{ company.company_name }} · {{ company.s
 {% endfor %}
 </tbody></table>
 <table class="totals">
-<tr><td>Nettobetrag</td><td>{% display_money invoice.subtotal invoice.currency %}</td></tr>
-<tr><td>USt. {% display_number invoice.vat_rate %} %</td><td>{% display_money invoice.vat_amount invoice.currency %}</td></tr>
+{% if invoice.vat_amount %}<tr><td>Nettobetrag</td><td>{% display_money invoice.subtotal invoice.currency %}</td></tr>
+<tr><td>USt. {% display_number invoice.vat_rate %} %</td><td>{% display_money invoice.vat_amount invoice.currency %}</td></tr>{% endif %}
 <tr><td><b>Gesamtbetrag</b></td><td><b>{% display_money invoice.total invoice.currency %}</b></td></tr>
 </table>
-{% if company and not company.vat_enabled %}<p>Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.</p>{% endif %}
+{% if invoice.tax_note %}<p>{{ invoice.tax_note|linebreaksbr }}</p>{% endif %}
 {% if invoice.notes %}<p>{{ invoice.notes|linebreaksbr }}</p>{% endif %}"""
 
 DEFAULT_CSS = """body { font-family: sans-serif; font-size: 10pt; }

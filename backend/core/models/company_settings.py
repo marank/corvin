@@ -1,10 +1,12 @@
 from copy import deepcopy
+from decimal import Decimal
 from typing import Any
 
 from django.conf import settings
 from django.db import models
 
 from .base import UuidModel
+from .tax_rule import TaxRule
 
 NUMBERING_SCHEMES = {
     "customer": {"format": "K-{counter:4}", "scope": [], "start": 1000},
@@ -48,8 +50,6 @@ class CompanySettings(UuidModel):
         blank=True,
     )
     logo = models.ImageField(upload_to="logos/", null=True, blank=True)
-    default_vat_rate = models.DecimalField(max_digits=5, decimal_places=2, default=19)
-    vat_enabled = models.BooleanField(default=True)
     numbering_schemes = models.JSONField(default=default_numbering_schemes)
     payment_terms_days = models.PositiveIntegerField(default=14)
     locale = models.CharField(max_length=5, default="de")
@@ -103,6 +103,22 @@ class CompanySettings(UuidModel):
         choices=OpenStoppedTimeEntry.choices,
         default=OpenStoppedTimeEntry.ASK,
     )
+
+    @property
+    def default_tax_rule(self) -> TaxRule | None:
+        rule: TaxRule | None = TaxRule.objects.filter(owner=self.user_id).first()
+        return rule  # ordered default first
+
+    # Earlier settings, which templates may still use (`company.vat_enabled`).
+    @property
+    def vat_enabled(self) -> bool:
+        rule = self.default_tax_rule
+        return rule is None or rule.category == TaxRule.Category.STANDARD
+
+    @property
+    def default_vat_rate(self) -> Decimal:
+        rule = self.default_tax_rule
+        return rule.rate if rule else Decimal(19)
 
     def __str__(self) -> str:
         return f"Settings of {self.user}"

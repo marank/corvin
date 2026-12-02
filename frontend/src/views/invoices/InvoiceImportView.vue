@@ -16,7 +16,7 @@ import AppMoneyDisplay from '../../components/ui/AppMoneyDisplay.vue'
 import AppPageHeader from '../../components/ui/AppPageHeader.vue'
 import CustomerSelect from '../../components/CustomerSelect.vue'
 import ProjectSelect from '../../components/ProjectSelect.vue'
-import { invoicesApi, settingsApi, timeTrackingApi, type TimeEntry } from '../../api'
+import { invoicesApi, taxRulesApi, timeTrackingApi, type TimeEntry } from '../../api'
 import { isoDate } from '../../dateTimeInput'
 import { useNotify } from '../../composables/useNotify'
 import { useUnsavedChanges } from '../../composables/useUnsavedChanges'
@@ -44,11 +44,12 @@ const xmlInput = ref<HTMLInputElement>()
 const saving = ref(false)
 const saved = ref(false)
 
-// With VAT the net amount and rate, without (small business) just the amount.
+// Taxed by the default rule: with VAT the net amount and rate, without (e.g. small
+// business) just the amount.
 const vatEnabled = ref(true)
-void settingsApi.get().then((company) => {
-  vatEnabled.value = company.vat_enabled !== false
-  form.value.vat_rate = Number(company.default_vat_rate ?? 19)
+void taxRulesApi.list('page_size=1').then(({ results: [rule] }) => {
+  vatEnabled.value = !rule || rule.category === 'S'
+  form.value.vat_rate = rule && rule.category === 'S' ? Number(rule.rate) : 19
 })
 const total = computed(() =>
   vatEnabled.value

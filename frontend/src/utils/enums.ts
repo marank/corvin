@@ -96,3 +96,12 @@ export const lineItemUnitValues = allValues<Schemas['UnitEnum']>()({
   piece: true,
   km: true,
 })
+export const taxCategoryValues = allValues<Schemas['TaxCategoryEnum']>()({
+  S: true,
+  Z: true,
+  E: true,
+  AE: true,
+  K: true,
+  G: true,
+  O: true,
+})

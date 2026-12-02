@@ -1368,6 +1368,44 @@ export interface paths {
         patch: operations["tasks_partial_update"];
         trace?: never;
     };
+    "/api/v1/tax-rules/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description How invoices are taxed; the default applies to new invoices. */
+        get: operations["tax_rules_list"];
+        put?: never;
+        /** @description How invoices are taxed; the default applies to new invoices. */
+        post: operations["tax_rules_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tax-rules/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description How invoices are taxed; the default applies to new invoices. */
+        get: operations["tax_rules_retrieve"];
+        /** @description How invoices are taxed; the default applies to new invoices. */
+        put: operations["tax_rules_update"];
+        post?: never;
+        /** @description How invoices are taxed; the default applies to new invoices. */
+        delete: operations["tax_rules_destroy"];
+        options?: never;
+        head?: never;
+        /** @description How invoices are taxed; the default applies to new invoices. */
+        patch: operations["tax_rules_partial_update"];
+        trace?: never;
+    };
     "/api/v1/text-blocks/": {
         parameters: {
             query?: never;
@@ -1832,9 +1870,6 @@ export interface components {
             bic?: string;
             /** Format: uri */
             logo?: string | null;
-            /** Format: decimal */
-            default_vat_rate?: string;
-            vat_enabled?: boolean;
             numbering_schemes?: unknown;
             payment_terms_days?: number;
             locale?: string;
@@ -1874,9 +1909,6 @@ export interface components {
             bic?: string;
             /** Format: binary */
             logo?: string | null;
-            /** Format: decimal */
-            default_vat_rate?: string;
-            vat_enabled?: boolean;
             numbering_schemes?: unknown;
             payment_terms_days?: number;
             locale?: string;
@@ -1933,6 +1965,8 @@ export interface components {
             due_date?: string | null;
             /** Format: decimal */
             vat_rate?: string | null;
+            /** Format: uuid */
+            tax_rule_id?: string | null;
             /** Format: uuid */
             template_id?: string | null;
             notes?: string;
@@ -2256,6 +2290,10 @@ export interface components {
             status?: components["schemas"]["InvoiceStatusEnum"];
             /** Format: decimal */
             vat_rate?: string;
+            /** Format: uuid */
+            tax_rule?: string | null;
+            readonly tax_category: components["schemas"]["TaxCategoryEnum"];
+            readonly tax_note: string;
             currency?: string;
             e_invoice_format?: components["schemas"]["EInvoiceFormatEnum"];
             notes?: string;
@@ -2373,6 +2411,8 @@ export interface components {
             status?: components["schemas"]["InvoiceStatusEnum"];
             /** Format: decimal */
             vat_rate?: string;
+            /** Format: uuid */
+            tax_rule?: string | null;
             currency?: string;
             e_invoice_format?: components["schemas"]["EInvoiceFormatEnum"];
             notes?: string;
@@ -2836,6 +2876,21 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["Task"][];
         };
+        PaginatedTaxRuleList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["TaxRule"][];
+        };
         PaginatedTextBlockList: {
             /** @example 123 */
             count: number;
@@ -3034,6 +3089,8 @@ export interface components {
             status?: components["schemas"]["InvoiceStatusEnum"];
             /** Format: decimal */
             vat_rate?: string;
+            /** Format: uuid */
+            tax_rule?: string | null;
             currency?: string;
             e_invoice_format?: components["schemas"]["EInvoiceFormatEnum"];
             notes?: string;
@@ -3148,6 +3205,15 @@ export interface components {
             priority?: components["schemas"]["PriorityEnum"];
             status?: components["schemas"]["TaskStatusEnum"];
             position?: number;
+        };
+        /** @description Sets owner from the request and scopes FK fields to the owner. */
+        PatchedTaxRuleRequest: {
+            name?: string;
+            category?: components["schemas"]["TaxCategoryEnum"];
+            /** Format: decimal */
+            rate?: string;
+            note?: string;
+            is_default?: boolean;
         };
         /** @description Sets owner from the request and scopes FK fields to the owner. */
         PatchedTextBlockRequest: {
@@ -3457,6 +3523,41 @@ export interface components {
          * @enum {string}
          */
         TaskStatusEnum: "open" | "in_progress" | "done";
+        /**
+         * @description * `S` - Standard rate
+         *     * `Z` - Zero rated
+         *     * `E` - Exempt from tax
+         *     * `AE` - Reverse charge
+         *     * `K` - Intra-community supply
+         *     * `G` - Export outside the EU
+         *     * `O` - Not subject to VAT
+         * @enum {string}
+         */
+        TaxCategoryEnum: "S" | "Z" | "E" | "AE" | "K" | "G" | "O";
+        /** @description Sets owner from the request and scopes FK fields to the owner. */
+        TaxRule: {
+            /** Format: uuid */
+            readonly id: string;
+            name: string;
+            category?: components["schemas"]["TaxCategoryEnum"];
+            /** Format: decimal */
+            rate?: string;
+            note?: string;
+            is_default?: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /** @description Sets owner from the request and scopes FK fields to the owner. */
+        TaxRuleRequest: {
+            name: string;
+            category?: components["schemas"]["TaxCategoryEnum"];
+            /** Format: decimal */
+            rate?: string;
+            note?: string;
+            is_default?: boolean;
+        };
         /** @description Sets owner from the request and scopes FK fields to the owner. */
         TextBlock: {
             /** Format: uuid */
@@ -7430,6 +7531,158 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Task"];
+                };
+            };
+        };
+    };
+    tax_rules_list: {
+        parameters: {
+            query?: {
+                /** @description Feld, das zum Sortieren der Ergebnisse verwendet werden soll. */
+                ordering?: string;
+                /** @description Eine Seitenzahl in der paginierten Ergebnismenge. */
+                page?: number;
+                /** @description Anzahl der pro Seite zurückzugebenden Ergebnisse. */
+                page_size?: number;
+                /** @description Ein Suchbegriff. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedTaxRuleList"];
+                };
+            };
+        };
+    };
+    tax_rules_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaxRuleRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TaxRuleRequest"];
+                "multipart/form-data": components["schemas"]["TaxRuleRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxRule"];
+                };
+            };
+        };
+    };
+    tax_rules_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Ein UUID-String, der tax rule identifiziert. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxRule"];
+                };
+            };
+        };
+    };
+    tax_rules_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Ein UUID-String, der tax rule identifiziert. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaxRuleRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TaxRuleRequest"];
+                "multipart/form-data": components["schemas"]["TaxRuleRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxRule"];
+                };
+            };
+        };
+    };
+    tax_rules_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Ein UUID-String, der tax rule identifiziert. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    tax_rules_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Ein UUID-String, der tax rule identifiziert. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedTaxRuleRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedTaxRuleRequest"];
+                "multipart/form-data": components["schemas"]["PatchedTaxRuleRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxRule"];
                 };
             };
         };

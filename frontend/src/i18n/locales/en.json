@@ -233,6 +233,27 @@
     "statuses": { "open": "Not invoiced", "invoiced": "Invoiced" },
     "entries": "{n} entry | {n} entries"
   },
+  "taxRules": {
+    "title": "Tax rules",
+    "newRule": "New tax rule",
+    "editRule": "Edit tax rule",
+    "rule": "Tax rule",
+    "category": "Kind",
+    "categories": {
+      "S": "Standard rate",
+      "Z": "Zero rated",
+      "E": "Exempt",
+      "AE": "Reverse charge",
+      "K": "Intra-community",
+      "G": "Export",
+      "O": "Not subject to VAT"
+    },
+    "rate": "Tax rate (%)",
+    "note": "Note on the invoice",
+    "default": "Default",
+    "taxation": "Taxation",
+    "isDefault": "Default for new invoices"
+  },
   "travel": {
     "rates": "Travel rates",
     "newRate": "New travel rate",
@@ -511,8 +532,6 @@
     "companyDefault": "Company default",
     "paymentTerms": "Default payment terms (days)",
     "customerPaymentTerms": "Payment terms (days)",
-    "vatEnabled": "Calculate VAT",
-    "defaultVat": "Default VAT (%)",
     "dateFormat": "Date format",
     "timeFormat": "Time format",
     "decimalSeparator": "Decimal separator",

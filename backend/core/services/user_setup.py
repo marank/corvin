@@ -6,6 +6,7 @@ from django.db import transaction
 from core.models import CompanySettings
 
 from .mail_templates import ensure_mail_templates
+from .tax import ensure_tax_rules
 from .templates import ensure_default_template
 
 
@@ -14,3 +15,4 @@ def set_up_user(user: User) -> None:
     CompanySettings.objects.get_or_create(user=user)
     ensure_default_template(user)
     ensure_mail_templates(user)
+    ensure_tax_rules(user)

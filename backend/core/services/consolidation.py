@@ -24,12 +24,14 @@ from core.models import (
     InvoiceLineItem,
     OnSiteVisit,
     Project,
+    TaxRule,
     TimeEntry,
 )
 
 from .dates import format_date
 from .numbering import next_number
 from .rates import resolve_rate, round_up_minutes, rounding_increment
+from .tax import default_tax_rule, tax_fields
 from .travel import TravelLineSpec, travel_description, travel_lines
 
 
@@ -101,17 +103,12 @@ def _entry_text(description: str, scope: str) -> str:
     return f"{scope}: {description}"
 
 
-def _default_vat_rate(company: CompanySettings | None) -> Decimal:
-    if company is None:
-        return Decimal(19)
-    return company.default_vat_rate if company.vat_enabled else Decimal(0)
-
-
 def header_defaults(
     customer: Customer, company: CompanySettings | None, issue_date: date
 ) -> dict[str, Any]:
     """What an invoice gets for the fields left open: due after the customer's (else the
-    company's) payment terms, the company's VAT rate and currency, the customer's e-invoice."""
+    company's) payment terms, the default tax rule (`tax`: the invoice's tax fields), the
+    company's currency, the customer's e-invoice."""
     payment_terms_days = (
         customer.payment_terms_days
         if customer.payment_terms_days is not None
@@ -121,7 +118,7 @@ def header_defaults(
     )
     return {
         "due_date": issue_date + timedelta(days=payment_terms_days),
-        "vat_rate": _default_vat_rate(company),
+        "tax": tax_fields(default_tax_rule(customer.owner)),
         "currency": company.currency if company else "EUR",
         "e_invoice_format": customer.e_invoice_format,
     }
@@ -301,6 +298,7 @@ def preview(
     extra_lines: list[Line] | None = None,
     travel: list[TravelLineSpec] | None = None,
     vat_rate: Decimal | None = None,
+    tax_rule: TaxRule | None = None,
     invoice: Invoice | None = None,
 ) -> dict[str, Any]:
     """What `consolidate` would create, without writing anything. Lines built from entries
@@ -348,8 +346,7 @@ def preview(
     for line in lines:
         line["total"] = _line_total(line)
     subtotal = sum((line["total"] for line in lines), Decimal(0))
-    if vat_rate is None:
-        vat_rate = _default_vat_rate(getattr(owner, "company_settings", None))
+    vat_rate = tax_fields(tax_rule or default_tax_rule(owner), vat_rate)["vat_rate"]
     vat_amount = (subtotal * vat_rate / 100).quantize(Decimal("0.01"))
     return {
         "lines": lines,
@@ -373,6 +370,7 @@ def consolidate(
     group_by: str = "entry",
     entry_lines: list[EntryLineSpec] | None = None,
     vat_rate: Decimal | None = None,
+    tax_rule: TaxRule | None = None,
     template: DocumentTemplate | None = None,
     contacts: Iterable[Contact] | None = None,
     bank_account: BankAccount | None = None,
@@ -421,7 +419,7 @@ def consolidate(
         project=project,
         issue_date=issue_date,
         due_date=due_date or defaults["due_date"],
-        vat_rate=vat_rate if vat_rate is not None else defaults["vat_rate"],
+        **tax_fields(tax_rule or defaults["tax"]["tax_rule"], vat_rate),
         notes=notes,
         currency=defaults["currency"],
         e_invoice_format=e_invoice_format or defaults["e_invoice_format"],

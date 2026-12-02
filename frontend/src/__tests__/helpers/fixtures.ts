@@ -11,6 +11,7 @@ import type {
   RunningEntry,
   SupportContract,
   Task,
+  TaxRule,
   TimeEntry,
   Visit,
 } from '../../api'
@@ -120,6 +121,9 @@ export const invoice = (over: Partial<Invoice> = {}): Invoice => ({
   due_date: '2026-12-04',
   status: 'draft',
   vat_rate: 19,
+  tax_rule: 'tax-1',
+  tax_category: 'S',
+  tax_note: '',
   currency: 'EUR',
   e_invoice_format: 'none',
   notes: '',
@@ -251,6 +255,28 @@ export const rate = (over: Partial<HourlyRate> = {}): HourlyRate => ({
   valid_to: null,
   ...over,
 })
+
+export const taxRule = (over: Partial<TaxRule> = {}): TaxRule => ({
+  id: 'tax-1',
+  name: 'Regelbesteuerung',
+  category: 'S',
+  rate: 19,
+  note: '',
+  is_default: true,
+  ...over,
+})
+
+/** The small-business rule (§ 19 UStG). */
+export const smallBusiness = (over: Partial<TaxRule> = {}): TaxRule =>
+  taxRule({
+    id: 'tax-2',
+    name: 'Kleinunternehmer',
+    category: 'E',
+    rate: 0,
+    note: 'Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.',
+    is_default: false,
+    ...over,
+  })
 
 export const template = (over: Partial<DocumentTemplate> = {}): DocumentTemplate => ({
   id: 'tpl-1',

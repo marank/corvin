@@ -16,6 +16,7 @@ export const tableStateKeys = {
   customerRates: 'customer-rates-v4',
   defaultRates: 'default-rates-v2',
   travelRates: 'travel-rates-v1',
+  taxRules: 'tax-rules-v1',
   customerTravelRates: 'customer-travel-rates-v1',
   settingsBankAccounts: 'settings-bank-accounts-v3',
   settingsCompanyContacts: 'settings-company-contacts-v4',

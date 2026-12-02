@@ -10,6 +10,7 @@ from .customer import Customer, EInvoiceFormat
 from .document_template import DocumentTemplate
 from .project import Project
 from .support_contract import SupportContract
+from .tax_rule import TaxRule
 
 
 class Invoice(OwnedModel):
@@ -49,6 +50,15 @@ class Invoice(OwnedModel):
     due_date = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=15, choices=Status.choices, default=Status.DRAFT)
     vat_rate = models.DecimalField(max_digits=5, decimal_places=2, default=19)
+    # The tax rule as it was when the invoice got it: later changes to the rule don't
+    # touch issued invoices.
+    tax_rule = models.ForeignKey(
+        TaxRule, on_delete=models.SET_NULL, related_name="invoices", null=True, blank=True
+    )
+    tax_category = models.CharField(
+        max_length=2, choices=TaxRule.Category.choices, default=TaxRule.Category.STANDARD
+    )
+    tax_note = models.TextField(blank=True)
     currency = models.CharField(max_length=3, default="EUR")
     e_invoice_format = models.CharField(
         max_length=15,

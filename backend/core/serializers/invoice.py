@@ -20,6 +20,7 @@ class InvoiceSerializer(NumberedSerializer[Invoice]):
         "contract",
         "template",
         "bank_account_override",
+        "tax_rule",
     )
 
     customer_name = serializers.CharField(source="customer.name", read_only=True)
@@ -81,6 +82,9 @@ class InvoiceSerializer(NumberedSerializer[Invoice]):
             "due_date",
             "status",
             "vat_rate",
+            "tax_rule",
+            "tax_category",
+            "tax_note",
             "currency",
             "e_invoice_format",
             "notes",
@@ -102,6 +106,8 @@ class InvoiceSerializer(NumberedSerializer[Invoice]):
             "updated_at",
         ]
         read_only_fields = [
+            "tax_category",
+            "tax_note",
             "subtotal",
             "vat_amount",
             "total",

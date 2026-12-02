@@ -16,6 +16,7 @@ from .payment import PaymentSerializer
 from .project import ProjectSerializer
 from .support_contract import SupportContractSerializer
 from .task import TaskSerializer
+from .tax_rule import TaxRuleSerializer
 from .text_block import TextBlockSerializer
 from .time_entry import TimeEntrySerializer
 from .travel_rate import TravelRateSerializer
@@ -31,6 +32,7 @@ __all__ = [
     "ContactSerializer",
     "CustomerSerializer",
     "HourlyRateSerializer",
+    "TaxRuleSerializer",
     "TravelRateSerializer",
     "InvoiceLineItemSerializer",
     "InvoiceMailDetailSerializer",

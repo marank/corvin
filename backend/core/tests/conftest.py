@@ -12,8 +12,10 @@ from core.models import (
     DocumentTemplate,
     Project,
     SupportContract,
+    TaxRule,
     TimeEntry,
 )
+from core.services.tax import ensure_tax_rules, make_default
 
 
 @pytest.fixture
@@ -28,7 +30,16 @@ def user(db):
         vat_id="DE123456789",
         iban="DE89370400440532013000",
     )
+    ensure_tax_rules(u)
     return u
+
+
+@pytest.fixture
+def small_business(user):
+    """The user's small-business rule (§ 19 UStG), made the default."""
+    rule = TaxRule.objects.get(owner=user, category=TaxRule.Category.EXEMPT)
+    make_default(rule)
+    return rule
 
 
 @pytest.fixture

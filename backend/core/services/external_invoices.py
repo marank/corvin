@@ -14,6 +14,7 @@ from core.models import CompanySettings, Customer, Invoice, InvoiceLineItem, Pro
 
 from .archiving import store_document
 from .consolidation import billable_entries, header_defaults
+from .tax import tax_fields
 
 
 def _check_files(pdf: bytes, xml: bytes | None) -> None:
@@ -51,7 +52,6 @@ def import_external_invoice(
 
     company: CompanySettings | None = getattr(owner, "company_settings", None)
     defaults = header_defaults(customer, company, issue_date)
-    vat_enabled = company.vat_enabled if company else True
     # Without a project of its own, an invoice billing one project's entries belongs to it.
     projects = {e.project_id for e in entries}
     if project is None and len(projects) == 1 and None not in projects:
@@ -63,9 +63,7 @@ def import_external_invoice(
         project=project,
         issue_date=issue_date,
         due_date=due_date or defaults["due_date"],
-        vat_rate=(vat_rate if vat_rate is not None else defaults["vat_rate"])
-        if vat_enabled
-        else Decimal(0),
+        **tax_fields(defaults["tax"]["tax_rule"], vat_rate),
         currency=defaults["currency"],
         # An XML is the e-invoice itself, as with XRechnung.
         e_invoice_format=Invoice.EInvoiceFormat.XRECHNUNG if xml else Invoice.EInvoiceFormat.NONE,
