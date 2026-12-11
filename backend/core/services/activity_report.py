@@ -64,7 +64,7 @@ ACTIVITY_TEMPLATE = """<!DOCTYPE html>
 <div class="entry">
 <div class="entry-head">
 <span>{% display_date entry.date %}</span>
-<span>{% display_time entry.start %}–{% display_time entry.end %}</span>
+{% if entry.start %}<span>{% display_time entry.start %}–{% display_time entry.end %}</span>{% endif %}
 {% if entry.project %}<span>{{ entry.project }}</span>{% endif %}
 <span class="duration">{{ entry.duration }}</span>
 </div>

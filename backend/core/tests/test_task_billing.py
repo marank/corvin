@@ -160,6 +160,52 @@ def test_billing_links_the_task_and_deleting_the_line_releases_it(client, custom
 
 
 @pytest.mark.django_db
+def test_reports_list_the_fixed_hours(client, customer, task, rate, make_entry):
+    from core.services.activity_report import activity_report_context
+    from core.services.time_report import time_report_context
+
+    make_entry()
+    task.description = "- Postfächer **umgezogen**"
+    task.save()
+    _fixed(client, task, hours="1.5")
+    body = {"customer_id": str(customer.id), "tasks": [{"task_id": str(task.id)}]}
+    r = client.post("/api/v1/invoices/consolidate/", body, format="json")
+    invoice = Invoice.objects.get(pk=r.json()["id"])
+
+    context = time_report_context(invoice)
+    by_entries, by_task = context["lines"]
+    assert (by_entries["duration"], by_task["duration"], context["total"]) == (
+        "2:00 h",
+        "1:30 h",
+        "3:30 h",
+    )
+    [row] = by_task["entries"]
+    assert (row["date"], row["start"], row["description"]) == (
+        date(2026, 9, 10),
+        None,
+        "Mail setup",
+    )
+    report = activity_report_context(invoice)["lines"][1]["entries"][0]["report_html"]
+    assert "<strong>umgezogen</strong>" in report
+    for name in ("time-report", "activity-report"):
+        pdf = client.get(f"/api/v1/invoices/{invoice.id}/{name}/")
+        assert pdf.status_code == 200
+        assert pdf.content.startswith(b"%PDF")
+
+
+@pytest.mark.django_db
+def test_an_invoice_of_tasks_only_has_a_time_report(client, customer, task, rate):
+    _fixed(client, task)
+    r = client.post(
+        "/api/v1/invoices/consolidate/",
+        _payload(customer, {"task_id": str(task.id)}),
+        format="json",
+    )
+    assert r.json()["has_time_entries"] is True
+    assert client.get("/api/v1/invoices/").json()["results"][0]["has_time_entries"] is True
+
+
+@pytest.mark.django_db
 def test_draft_keeps_its_tasks_and_releases_dropped_ones(client, user, customer, task, rate):
     second = Task.objects.create(owner=user, customer=customer, title="Backup check")
     _fixed(client, task)

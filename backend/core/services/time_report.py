@@ -1,4 +1,5 @@
-"""Time report (Leistungsnachweis): the time entries an invoice bills, line by line.
+"""Time report (Leistungsnachweis): the time an invoice bills, line by line: time entries, and
+tasks billed by fixed hours (one row each, without times).
 
 Invoice lines may group entries (per day, per project); the report lists every entry behind
 them with date, time, project, text and duration, so the customer can follow the hours. It is
@@ -14,7 +15,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import override, pgettext
 
-from core.models import Invoice
+from core.models import Invoice, Task, TimeEntry
 
 from .pdf import write_pdf
 
@@ -60,7 +61,7 @@ thead { display: table-header-group; }
 {% for entry in line.entries %}
 <tr>
 <td class="nowrap">{% display_date entry.date %}</td>
-<td class="nowrap">{% display_time entry.start %}–{% display_time entry.end %}</td>
+<td class="nowrap">{% if entry.start %}{% display_time entry.start %}–{% display_time entry.end %}{% endif %}</td>
 <td>{{ entry.project }}</td>
 <td>{{ entry.description }}</td>
 <td class="num">{{ entry.duration }}</td>
@@ -78,33 +79,55 @@ def hours(minutes: int) -> str:
     return f"{minutes // 60}:{minutes % 60:02d} h"
 
 
+def _entry_row(entry: TimeEntry) -> dict[str, Any]:
+    return {
+        "minutes": entry.duration_minutes,
+        "date": timezone.localdate(entry.start_datetime),
+        "start": timezone.localtime(entry.start_datetime),
+        "end": timezone.localtime(entry.end_datetime) if entry.end_datetime else None,
+        "project": entry.project.name if entry.project else "",
+        "description": entry.description,
+        "report": entry.report,
+        "duration": hours(entry.duration_minutes),
+    }
+
+
+def _task_row(task: Task) -> dict[str, Any]:
+    """A task billed by fixed hours: its day of completion, no times."""
+    minutes = round((task.fixed_hours or 0) * 60)
+    return {
+        "minutes": minutes,
+        "date": task.completed_on,
+        "start": None,
+        "end": None,
+        "project": task.project.name if task.project else "",
+        "description": task.title,
+        "report": task.description,
+        "duration": hours(minutes),
+    }
+
+
 def time_report_context(invoice: Invoice) -> dict[str, Any]:
-    """The lines with time entries, each with its entries and summed duration."""
+    """The lines that bill time (entries, or a task's fixed hours), each with its rows and
+    summed duration."""
     lines = []
     total = 0
-    for item in invoice.items.order_by("position").prefetch_related("time_entries__project"):
+    items = invoice.items.order_by("position").prefetch_related(
+        "time_entries__project", "billed_tasks__project"
+    )
+    for item in items:
         entries = sorted(item.time_entries.all(), key=lambda e: e.start_datetime)
-        if not entries:
+        rows = [_entry_row(e) for e in entries] + [_task_row(t) for t in item.billed_tasks.all()]
+        if not rows:
             continue
-        minutes = sum(e.duration_minutes for e in entries)
+        minutes = sum(row["minutes"] for row in rows)
         total += minutes
         lines.append(
             {
                 "position": item.position,
                 "description": item.description,
                 "duration": hours(minutes),
-                "entries": [
-                    {
-                        "date": timezone.localdate(e.start_datetime),
-                        "start": timezone.localtime(e.start_datetime),
-                        "end": timezone.localtime(e.end_datetime) if e.end_datetime else None,
-                        "project": e.project.name if e.project else "",
-                        "description": e.description,
-                        "report": e.report,
-                        "duration": hours(e.duration_minutes),
-                    }
-                    for e in entries
-                ],
+                "entries": rows,
             }
         )
     return {"lines": lines, "total": hours(total)}

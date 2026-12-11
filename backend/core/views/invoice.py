@@ -240,11 +240,12 @@ class InvoiceViewSet(OwnedViewSet[Invoice]):
     filterset_class = InvoiceFilter
 
     def get_queryset(self) -> QuerySet[Invoice]:
-        from core.models import TimeEntry
+        from core.models import Task, TimeEntry
 
         # For the time report link; one query for the whole list.
         billed = TimeEntry.objects.filter(invoice=OuterRef("pk"))
-        return super().get_queryset().annotate(time_entries_billed=Exists(billed))
+        tasks = Task.objects.filter(invoice=OuterRef("pk"))
+        return super().get_queryset().annotate(time_entries_billed=Exists(billed) | Exists(tasks))
 
     search_fields = ["number", "customer__name", "notes"]
     ordering_fields = [
