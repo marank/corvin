@@ -16,5 +16,5 @@ const text = computed(() => {
 </script>
 
 <template>
-  <span>{{ text }}</span>
+  <span class="whitespace-nowrap">{{ text }}</span>
 </template>
