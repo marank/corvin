@@ -77,6 +77,10 @@ export interface Task {
   project: string | null
   project_name: string | null
   visit: string | null
+  // Only a link: each task is billed on its own.
+  parent: string | null
+  parent_number: string | null
+  parent_title: string | null
   title: string
   description: string
   due_date: string | null

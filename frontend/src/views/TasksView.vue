@@ -22,6 +22,7 @@ import AppDateTimeDisplay from '../components/ui/AppDateTimeDisplay.vue'
 import CustomerSelect from '../components/CustomerSelect.vue'
 import ProjectSelect from '../components/ProjectSelect.vue'
 import TaskCompleteDialog from '../components/TaskCompleteDialog.vue'
+import TaskSelect from '../components/TaskSelect.vue'
 import { tasksApi, type Task } from '../api'
 import { useNotify } from '../composables/useNotify'
 import { useConfirmDelete } from '../composables/useConfirmDelete'
@@ -315,6 +316,9 @@ async function toggleDone(task: Task) {
             /></AppFormField>
             <AppFormField field="project" :label="t('projects.project')"
               ><ProjectSelect v-model="form.project" :customer-id="form.customer"
+            /></AppFormField>
+            <AppFormField field="parent" :label="t('tasks.parent')"
+              ><TaskSelect v-model="form.parent" all
             /></AppFormField>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <AppFormField field="due_date" :label="t('tasks.dueDate')"

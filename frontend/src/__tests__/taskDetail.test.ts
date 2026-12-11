@@ -14,7 +14,7 @@ import {
   type,
 } from './helpers/dom'
 import { task, timeEntry } from './helpers/fixtures'
-import { render, t } from './helpers/render'
+import { render, settle, t } from './helpers/render'
 
 describe('TaskDetailView', () => {
   function backend(over: Partial<Task> = {}, entries: TimeEntry[] = []) {
@@ -130,6 +130,53 @@ describe('TaskDetailView', () => {
     )
     expect(toasts().join()).toContain('Nope.')
     expect(toasts().join()).toContain('Still nope.')
+  })
+
+  it('locks a finished task, apart from its parent', async () => {
+    const { api } = backend({
+      status: 'done',
+      completed_on: '2026-11-20',
+      description: '**Fertig**',
+    })
+    api.get('/tasks/', page([task({ id: 't9', number: 'A-009', title: 'Neue Client-PCs' })]))
+    api.put('/tasks/t1/', (call) => call.body)
+    await open()
+    expect(screen.input(t('tasks.task')).disabled).toBe(true)
+    expect(screen.input(t('tasks.dueDate')).disabled).toBe(true)
+    expect(screen.hasButton(t('time.new'))).toBe(false)
+    await choose(screen.field(t('tasks.parent')), 'A-009 Neue Client-PCs')
+    await click(screen.button(t('common.save')))
+    expect(api.lastBody('PUT', '/tasks/t1/')).toMatchObject({ parent: 't9', status: 'done' })
+    // The description is shown, not edited.
+    await click(screen.button(t('time.description')))
+    expect(screen.root.querySelector('strong')?.textContent).toBe('Fertig')
+  })
+
+  it('links its parent and lists its subtasks', async () => {
+    const { api, state } = backend({
+      parent: 't9',
+      parent_number: 'A-009',
+      parent_title: 'Neue Client-PCs',
+    })
+    api.get('/tasks/', (call) =>
+      page(
+        call.query.get('parent') === 't1'
+          ? [task({ id: 't2', number: 'A-002', title: 'Recherche', status: 'done' })]
+          : [],
+      ),
+    )
+    api.get('/tasks/t2/', () => task({ id: 't2', number: 'A-002', title: 'Recherche' }))
+    const { router } = await open()
+    expect(screen.button('A-009 Neue Client-PCs').getAttribute('href')).toBe('/tasks/t9')
+    expect(screen.text()).toContain(t('tasks.subtasks'))
+    const subtask = screen.button(/Recherche/)
+    expect(subtask.getAttribute('href')).toBe('/tasks/t2')
+    expect(subtask.textContent).toContain(t('tasks.status.done'))
+    // The same page shows the other task.
+    state.task = task({ id: 't2', number: 'A-002', title: 'Recherche' })
+    await router.push('/tasks/t2')
+    await settle()
+    expect(screen.input(t('tasks.task')).value).toBe('Recherche')
   })
 
   it('reopens a finished task', async () => {

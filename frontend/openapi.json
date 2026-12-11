@@ -6881,6 +6881,14 @@
                     },
                     {
                         "in": "query",
+                        "name": "parent",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "in": "query",
                         "name": "priority",
                         "schema": {
                             "type": "string",
@@ -13860,6 +13868,11 @@
                         "format": "uuid",
                         "nullable": true
                     },
+                    "parent": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
                     "title": {
                         "type": "string",
                         "minLength": 1,
@@ -14636,6 +14649,19 @@
                         "format": "uuid",
                         "nullable": true
                     },
+                    "parent": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "parent_number": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "parent_title": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "title": {
                         "type": "string",
                         "maxLength": 255
@@ -14724,6 +14750,8 @@
                     "invoice",
                     "invoice_number",
                     "logged_minutes",
+                    "parent_number",
+                    "parent_title",
                     "project_name",
                     "title",
                     "updated_at"
@@ -14765,6 +14793,11 @@
                         "nullable": true
                     },
                     "visit": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "parent": {
                         "type": "string",
                         "format": "uuid",
                         "nullable": true

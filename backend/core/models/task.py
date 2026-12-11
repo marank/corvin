@@ -48,6 +48,14 @@ class Task(OwnedModel):
         null=True,
         blank=True,
     )
+    # Only a link: each task is billed on its own.
+    parent = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        related_name="subtasks",
+        null=True,
+        blank=True,
+    )
     title = models.CharField(max_length=255)
     description = models.TextField(blank=True)
     due_date = models.DateField(null=True, blank=True)

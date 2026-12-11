@@ -9,7 +9,11 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatDate, isoDate, parseDate } from '../../dateTimeInput'
 
-const props = defineProps<{ modelValue: string | null; placeholder?: string }>()
+const props = defineProps<{
+  modelValue: string | null
+  placeholder?: string
+  disabled?: boolean
+}>()
 const emit = defineEmits<{ 'update:modelValue': [string | null] }>()
 const { t } = useI18n()
 
@@ -81,6 +85,7 @@ const picked = computed({
         v-model="text"
         class="flex-1 min-w-0"
         :invalid="invalid"
+        :disabled="disabled"
         :placeholder="placeholder ?? t('time.datePlaceholder')"
         @focus="focused = true"
         @blur="onBlur"
@@ -91,6 +96,7 @@ const picked = computed({
         icon="iconify lucide--calendar"
         severity="secondary"
         class="picker-button"
+        :disabled="disabled"
         :aria-label="t('time.pickDate')"
         @click="popover?.toggle($event)"
       />

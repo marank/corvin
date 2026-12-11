@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Corvin\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 23:19+0100\n"
+"POT-Creation-Date: 2026-12-12 00:07+0100\n"
 "PO-Revision-Date: 2026-11-03 01:10+0100\n"
 "Last-Translator: Corvin\n"
 "Language-Team: German\n"
@@ -219,6 +219,12 @@ msgstr "Zeiteinträge der Aufgabe sind bereits abgerechnet."
 msgid "The task has no time entries."
 msgstr "Die Aufgabe hat keine Zeiteinträge."
 
+msgid "Finished tasks cannot be changed. Reopen the task first."
+msgstr "Erledigte Aufgaben lassen sich nicht ändern. Bitte die Aufgabe erst wieder öffnen."
+
+msgid "A task cannot be part of itself."
+msgstr "Eine Aufgabe kann nicht sich selbst zugeordnet sein."
+
 msgid "Some tasks are not open (any more)."
 msgstr "Einige Aufgaben sind nicht (mehr) offen."
 
@@ -351,6 +357,9 @@ msgstr "Das Passwort ist falsch."
 
 msgid "At least 8 characters."
 msgstr "Mindestens 8 Zeichen."
+
+msgid "The task is billed on an invoice and cannot be deleted."
+msgstr "Die Aufgabe ist auf einer Rechnung abgerechnet und kann nicht gelöscht werden."
 
 msgid "Invoiced time entries cannot be deleted."
 msgstr "Abgerechnete Zeiteinträge können nicht gelöscht werden."

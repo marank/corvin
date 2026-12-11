@@ -42,12 +42,17 @@ class _BillableTasksSerializer(serializers.Serializer[Any]):
 
 
 class TaskViewSet(OwnedViewSet[Task]):
-    queryset = Task.objects.select_related("project", "customer", "invoice")
+    queryset = Task.objects.select_related("project", "customer", "invoice", "parent")
     serializer_class = TaskSerializer
-    filterset_fields = ["customer", "project", "visit", "status", "priority", "billing"]
+    filterset_fields = ["customer", "project", "visit", "status", "priority", "billing", "parent"]
 
     def get_queryset(self) -> QuerySet[Task]:
         return with_figures(super().get_queryset())
+
+    def perform_destroy(self, instance: Task) -> None:
+        if instance.invoice_id:
+            raise ValidationError(_("The task is billed on an invoice and cannot be deleted."))
+        super().perform_destroy(instance)
 
     @extend_schema(request=CompleteTaskSerializer, responses=TaskSerializer)
     @action(detail=True, methods=["post"])

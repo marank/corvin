@@ -10,6 +10,7 @@ const props = defineProps<{
   labelPrefix: string
   placeholder?: string
   showClear?: boolean
+  disabled?: boolean
 }>()
 const model = defineModel<string | null | undefined>()
 const { t } = useI18n()
@@ -27,5 +28,6 @@ const items = computed(() =>
     option-value="value"
     :placeholder="placeholder"
     :show-clear="showClear"
+    :disabled="disabled"
   />
 </template>

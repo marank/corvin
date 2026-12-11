@@ -194,11 +194,13 @@
     "billings": { "none": "Keine", "fixed": "Feste Stunden", "entries": "Zeiteinträge" },
     "fixedHours": "Stunden",
     "completedOn": "Abgeschlossen am",
-    "logged": "Erfasst",
-    "billingStatus": { "open": "Abzurechnen", "invoiced": "Abgerechnet" },
+    "logged": "Erfasste Zeit",
+    "billingStatus": { "open": "Nicht abgerechnet", "invoiced": "Abgerechnet" },
     "changeBilling": "Abrechnung ändern",
     "billedOn": "Abgerechnet mit",
-    "unlink": "Lösen"
+    "unlink": "Lösen",
+    "parent": "Übergeordnete Aufgabe",
+    "subtasks": "Unteraufgaben"
   },
   "time": {
     "title": "Zeiterfassung",

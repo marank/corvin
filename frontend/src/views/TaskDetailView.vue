@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
@@ -14,6 +14,7 @@ import AppLoadState from '../components/ui/AppLoadState.vue'
 import AppPageHeader from '../components/ui/AppPageHeader.vue'
 import AppFormField from '../components/ui/AppFormField.vue'
 import AppFormTabs from '../components/ui/AppFormTabs.vue'
+import AppMarkdown from '../components/ui/AppMarkdown.vue'
 import AppMarkdownEditor from '../components/ui/AppMarkdownEditor.vue'
 import AppEnumSelect from '../components/ui/AppEnumSelect.vue'
 import AppDateInput from '../components/ui/AppDateInput.vue'
@@ -27,6 +28,7 @@ import NumberField from '../components/NumberField.vue'
 import AttachmentList from '../components/AttachmentList.vue'
 import CustomerSelect from '../components/CustomerSelect.vue'
 import ProjectSelect from '../components/ProjectSelect.vue'
+import TaskSelect from '../components/TaskSelect.vue'
 import TaskCompleteDialog from '../components/TaskCompleteDialog.vue'
 import TimeEntryForm from '../components/TimeEntryForm.vue'
 import { tasksApi, timeTrackingApi, type Task, type TimeEntry } from '../api'
@@ -44,11 +46,12 @@ const route = useRoute()
 const router = useRouter()
 const notify = useNotify()
 const confirmDelete = useConfirmDelete()
-const id = route.params.id as string
+const id = computed(() => route.params.id as string)
 const task = ref<Task | null>(null)
 const form = ref<Partial<Task>>({})
 const { markSaved } = useUnsavedChanges(form)
 const entries = ref<TimeEntry[]>([])
+const subtasks = ref<Task[]>([])
 const saving = ref(false)
 const completeDialog = ref<InstanceType<typeof TaskCompleteDialog>>()
 const entryModal = ref<InstanceType<typeof AppModal>>()
@@ -56,6 +59,11 @@ const entryForm = ref<InstanceType<typeof TimeEntryForm>>()
 const editingEntry = ref<TimeEntry | null>(null)
 
 const done = computed(() => task.value?.status === 'done')
+// What a finished task bills: its fixed hours or its entries' time (none: nothing).
+const billedMinutes = computed(() => {
+  if (task.value?.billing === 'fixed') return (task.value.fixed_hours ?? 0) * 60
+  return task.value?.billing === 'entries' ? task.value.logged_minutes : null
+})
 
 function show(loaded: Task) {
   task.value = loaded
@@ -64,20 +72,29 @@ function show(loaded: Task) {
 }
 
 async function loadEntries() {
-  const page = await timeTrackingApi.list(`task=${id}&ordering=start_datetime&page_size=500`)
+  const page = await timeTrackingApi.list(`task=${id.value}&ordering=start_datetime&page_size=500`)
   entries.value = page.results
 }
 
+async function loadSubtasks() {
+  subtasks.value = (await tasksApi.list(`parent=${id.value}&page_size=500&ordering=number`)).results
+}
+
 async function load() {
-  const [loaded] = await Promise.all([tasksApi.get(id), loadEntries()])
+  const [loaded] = await Promise.all([tasksApi.get(id.value), loadEntries(), loadSubtasks()])
   show(loaded)
 }
 const loadFailed = useLoadFailed(load)
+// Another task (its parent, a subtask) on the same page.
+watch(id, async () => {
+  task.value = null
+  await load()
+})
 
 async function save() {
   saving.value = true
   try {
-    show(await tasksApi.update(id, form.value))
+    show(await tasksApi.update(id.value, form.value))
     notify.ok(t('common.saved'))
   } catch (e) {
     notify.error(e)
@@ -88,7 +105,7 @@ async function save() {
 
 async function reopen() {
   try {
-    show(await tasksApi.patch(id, { status: 'open' }))
+    show(await tasksApi.patch(id.value, { status: 'open' }))
   } catch (e) {
     notify.error(e)
   }
@@ -103,7 +120,7 @@ function openEntry(entry?: TimeEntry) {
 async function entriesChanged() {
   entryModal.value?.close()
   await loadEntries()
-  task.value = await tasksApi.get(id)
+  task.value = await tasksApi.get(id.value)
 }
 
 async function unlink(entry: TimeEntry) {
@@ -157,18 +174,32 @@ async function unlink(entry: TimeEntry) {
         <AppFormTabs :report-label="t('time.description')" class="min-w-0">
           <template #details>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <NumberField v-model="form.number" />
+              <NumberField v-model="form.number" :disabled="done" />
               <AppFormField field="title" :label="t('tasks.task')" required
-                ><InputText v-model="form.title" class="w-full"
+                ><InputText v-model="form.title" class="w-full" :disabled="done"
               /></AppFormField>
               <AppFormField field="customer" :label="t('projects.customer')"
-                ><CustomerSelect v-model="form.customer"
+                ><CustomerSelect v-model="form.customer" :disabled="done"
               /></AppFormField>
               <AppFormField field="project" :label="t('projects.project')"
-                ><ProjectSelect v-model="form.project" :customer-id="form.customer"
+                ><ProjectSelect
+                  v-model="form.project"
+                  :customer-id="form.customer"
+                  :disabled="done"
               /></AppFormField>
+              <AppFormField field="parent" :label="t('tasks.parent')" class="md:col-span-2">
+                <TaskSelect v-model="form.parent" all :exclude="id" />
+                <router-link
+                  v-if="task.parent"
+                  :to="`/tasks/${task.parent}`"
+                  class="text-sm text-primary"
+                  >{{
+                    [task.parent_number, task.parent_title].filter(Boolean).join(' ')
+                  }}</router-link
+                >
+              </AppFormField>
               <AppFormField field="due_date" :label="t('tasks.dueDate')"
-                ><AppDateInput v-model="form.due_date as any"
+                ><AppDateInput v-model="form.due_date as any" :disabled="done"
               /></AppFormField>
               <div class="grid grid-cols-2 gap-4">
                 <AppFormField :label="t('tasks.priority')">
@@ -177,6 +208,7 @@ async function unlink(entry: TimeEntry) {
                     :options="priorities"
                     label-prefix="tasks.priorities"
                     class="w-full"
+                    :disabled="done"
                   />
                 </AppFormField>
                 <AppFormField field="status" :label="t('common.status')">
@@ -185,13 +217,16 @@ async function unlink(entry: TimeEntry) {
                     :options="statuses"
                     label-prefix="tasks.status"
                     class="w-full"
+                    :disabled="done"
                   />
                 </AppFormField>
               </div>
             </div>
           </template>
           <template #report="{ fill }">
+            <AppMarkdown v-if="done" :source="form.description ?? ''" class="p-1" />
             <AppMarkdownEditor
+              v-else
               :model-value="form.description ?? ''"
               :rows="16"
               :label="t('time.description')"
@@ -202,46 +237,72 @@ async function unlink(entry: TimeEntry) {
         </AppFormTabs>
 
         <div class="flex flex-col gap-4 min-w-0">
-          <section class="app-card p-4 flex flex-wrap items-center gap-x-6 gap-y-2">
-            <div>
-              <p class="text-sm text-surface-500">{{ t('tasks.logged') }}</p>
-              <p class="text-xl font-semibold">
-                <AppDurationDisplay :minutes="task.logged_minutes" />
-              </p>
-            </div>
-            <div v-if="done">
-              <p class="text-sm text-surface-500">{{ t('tasks.billing') }}</p>
-              <p class="flex items-center gap-2">
-                <span class="font-semibold">{{ t(`tasks.billings.${task.billing}`) }}</span>
-                <AppDurationDisplay
-                  v-if="task.fixed_hours != null"
-                  :minutes="task.fixed_hours * 60"
-                />
+          <div
+            v-if="done || task.logged_minutes"
+            class="grid gap-4 grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]"
+          >
+            <div v-if="done" class="app-card p-4">
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-sm text-surface-500">{{ t('tasks.billing') }}</p>
                 <AppStatusTag
                   v-if="task.billing_status !== 'none'"
                   :status="task.billing_status"
                   :label="t(`tasks.billingStatus.${task.billing_status}`)"
                 />
+              </div>
+              <p class="text-xl font-semibold mt-1">
+                <AppDurationDisplay v-if="billedMinutes != null" :minutes="billedMinutes" />
+                <template v-else>{{ t('tasks.billings.none') }}</template>
+              </p>
+              <p v-if="task.billing !== 'none'" class="text-sm text-surface-500 mt-1">
+                {{ t(`tasks.billings.${task.billing}`) }}
               </p>
             </div>
-            <div v-if="done">
+            <div v-if="done" class="app-card p-4">
               <p class="text-sm text-surface-500">{{ t('tasks.completedOn') }}</p>
-              <p><AppDateTimeDisplay :value="task.completed_on" /></p>
+              <p class="text-xl font-semibold mt-1">
+                <AppDateTimeDisplay :value="task.completed_on" />
+              </p>
+              <p v-if="task.invoice" class="text-sm text-surface-500 mt-1">
+                {{ t('tasks.billedOn') }}
+                <router-link :to="`/invoices/${task.invoice}`" class="text-primary">{{
+                  task.invoice_number || task.invoice
+                }}</router-link>
+              </p>
+              <button
+                v-else
+                type="button"
+                class="text-sm text-primary mt-1"
+                @click="completeDialog?.open(task)"
+              >
+                {{ t('tasks.changeBilling') }}
+              </button>
             </div>
-            <p v-if="task.invoice" class="text-sm text-surface-500">
-              {{ t('tasks.billedOn') }}
-              <router-link :to="`/invoices/${task.invoice}`" class="text-primary">{{
-                task.invoice_number || task.invoice
-              }}</router-link>
-            </p>
-            <Button
-              v-else-if="done"
-              :label="t('tasks.changeBilling')"
-              size="small"
-              text
-              class="ms-auto"
-              @click="completeDialog?.open(task)"
-            />
+            <div v-if="task.logged_minutes && task.billing !== 'entries'" class="app-card p-4">
+              <p class="text-sm text-surface-500">{{ t('tasks.logged') }}</p>
+              <p class="text-xl font-semibold mt-1">
+                <AppDurationDisplay :minutes="task.logged_minutes" />
+              </p>
+            </div>
+          </div>
+
+          <section v-if="subtasks.length" class="app-card">
+            <h2 class="font-semibold px-4 py-2">{{ t('tasks.subtasks') }}</h2>
+            <router-link
+              v-for="subtask in subtasks"
+              :key="subtask.id"
+              :to="`/tasks/${subtask.id}`"
+              class="flex items-center gap-3 px-4 py-2 border-t border-surface-100 dark:border-surface-800 text-sm hover:bg-surface-50 dark:hover:bg-surface-800"
+            >
+              <span class="w-16 shrink-0 tabular-nums text-surface-500">{{ subtask.number }}</span>
+              <span class="flex-1 min-w-0 truncate">{{ subtask.title }}</span>
+              <AppStatusTag
+                v-if="subtask.billing_status !== 'none'"
+                :status="subtask.billing_status"
+                :label="t(`tasks.billingStatus.${subtask.billing_status}`)"
+              />
+              <AppStatusTag :status="subtask.status" :label="t(`tasks.status.${subtask.status}`)" />
+            </router-link>
           </section>
 
           <Tabs v-model:value="tab">
@@ -251,20 +312,21 @@ async function unlink(entry: TimeEntry) {
             </TabList>
             <TabPanels>
               <TabPanel value="entries" class="pt-4">
-                <div class="flex justify-end mb-2">
-                  <Button
-                    :label="t('time.new')"
-                    icon="iconify lucide--plus"
-                    size="small"
-                    text
-                    @click="openEntry()"
-                  />
-                </div>
                 <AppDataTable
                   :rows="entries"
                   :state-key="tableStateKeys.taskTimeEntries"
                   @row-click="openEntry"
                 >
+                  <template v-if="!done" #toolbar>
+                    <Button
+                      :label="t('time.new')"
+                      icon="iconify lucide--plus"
+                      size="small"
+                      outlined
+                      severity="secondary"
+                      @click="openEntry()"
+                    />
+                  </template>
                   <Column
                     field="start_datetime"
                     :header="t('common.date')"
@@ -303,6 +365,7 @@ async function unlink(entry: TimeEntry) {
                   <Column :reorderable-column="false">
                     <template #body="{ data }"
                       ><AppIconButton
+                        v-if="!done"
                         icon="iconify lucide--x"
                         :label="t('tasks.unlink')"
                         :title="t('tasks.unlink')"

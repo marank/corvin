@@ -194,11 +194,13 @@
     "billings": { "none": "None", "fixed": "Fixed hours", "entries": "Time entries" },
     "fixedHours": "Hours",
     "completedOn": "Completed on",
-    "logged": "Logged",
-    "billingStatus": { "open": "To bill", "invoiced": "Invoiced" },
+    "logged": "Logged time",
+    "billingStatus": { "open": "Not invoiced", "invoiced": "Invoiced" },
     "changeBilling": "Change billing",
     "billedOn": "Billed on",
-    "unlink": "Unlink"
+    "unlink": "Unlink",
+    "parent": "Parent task",
+    "subtasks": "Subtasks"
   },
   "time": {
     "title": "Time tracking",

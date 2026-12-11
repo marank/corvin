@@ -12,7 +12,7 @@ from typing import Any, NotRequired, TypedDict
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Exists, OuterRef, Q, QuerySet, Sum
+from django.db.models import Exists, OuterRef, Q, QuerySet, Subquery, Sum
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -36,13 +36,16 @@ _OPEN = Q(billable=True, contract__isnull=True, invoice__isnull=True, end_dateti
 def with_figures(tasks: QuerySet[Task]) -> QuerySet[Task]:
     """Tasks with what `logged_minutes` and `billing_status` need, in one query."""
     entries = TimeEntry.objects.filter(task=OuterRef("pk"))
+    # A subquery, not a join: grouping the tasks would drop their default ordering.
+    minutes = (
+        entries.filter(end_datetime__isnull=False)
+        .order_by()
+        .values("task")
+        .annotate(minutes=Sum("duration_minutes"))
+        .values("minutes")
+    )
     return tasks.annotate(
-        entry_minutes=Coalesce(
-            Sum(
-                "time_entries__duration_minutes", filter=Q(time_entries__end_datetime__isnull=False)
-            ),
-            0,
-        ),
+        entry_minutes=Coalesce(Subquery(minutes), 0),
         has_open_entries=Exists(entries.filter(_OPEN)),
         has_invoiced_entries=Exists(entries.filter(invoice__isnull=False)),
     )
@@ -123,6 +126,30 @@ def follow_status(task: Task, status: str) -> None:
         task.billing = Task.Billing.NONE
         task.fixed_hours = None
         task.completed_on = None
+
+
+# Fields a finished task may still change: where it sits, not what it is.
+_OPEN_FIELDS = {"status", "parent", "position"}
+
+
+def check_editable(task: Task, changes: dict[str, Any]) -> None:
+    """A finished task stays as it is until it is reopened."""
+    if task.status != Task.Status.DONE or changes.get("status", task.status) != Task.Status.DONE:
+        return
+    if any(
+        getattr(task, name) != value for name, value in changes.items() if name not in _OPEN_FIELDS
+    ):
+        raise ValidationError(_("Finished tasks cannot be changed. Reopen the task first."))
+
+
+def check_parent(task: Task | None, parent: Task | None) -> None:
+    """A task is not its own parent, directly or further up."""
+    seen = {task.pk} if task else set()
+    while parent is not None:
+        if parent.pk in seen:
+            raise ValidationError({"parent": _("A task cannot be part of itself.")})
+        seen.add(parent.pk)
+        parent = parent.parent
 
 
 def billable_tasks(

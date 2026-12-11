@@ -258,6 +258,45 @@ def test_a_task_of_another_customer_is_refused_on_an_entry(client, user, task, m
 
 
 @pytest.mark.django_db
+def test_a_finished_task_stays_as_it_is_until_reopened(client, customer, task, rate):
+    _fixed(client, task)
+    url = f"/api/v1/tasks/{task.id}/"
+    r = client.patch(url, {"title": "Other"}, format="json")
+    assert r.status_code == 400
+    assert "detail" in r.json()
+    # Saved unchanged, or reopened and edited in one go.
+    assert client.put(url, client.get(url).json(), format="json").status_code == 200
+    r = client.patch(url, {"status": "open", "title": "Other"}, format="json")
+    assert (r.status_code, r.json()["title"]) == (200, "Other")
+
+    _fixed(client, task)
+    body = _payload(customer, {"task_id": str(task.id)})
+    assert client.post("/api/v1/invoices/consolidate/", body, format="json").status_code == 201
+    assert client.delete(url).status_code == 400
+
+
+@pytest.mark.django_db
+def test_tasks_link_to_a_parent_without_sharing_hours(client, user, customer, task, rate):
+    parent = Task.objects.create(owner=user, number="T-0009", customer=customer, title="New PCs")
+    url = f"/api/v1/tasks/{task.id}/"
+    r = client.patch(url, {"parent": str(parent.id)}, format="json")
+    assert (r.json()["parent_number"], r.json()["parent_title"]) == ("T-0009", "New PCs")
+    listed = client.get(f"/api/v1/tasks/?parent={parent.id}").json()["results"]
+    assert [t["id"] for t in listed] == [str(task.id)]
+
+    # Not itself, and no circle.
+    assert client.patch(url, {"parent": str(task.id)}, format="json").status_code == 400
+    back = client.patch(f"/api/v1/tasks/{parent.id}/", {"parent": str(task.id)}, format="json")
+    assert back.status_code == 400
+
+    # Each task bills on its own; the link survives finishing and can still be changed.
+    _fixed(client, task)
+    assert _billable(client, customer) == [str(task.id)]
+    assert client.get(f"/api/v1/tasks/{parent.id}/").json()["logged_minutes"] == 0
+    assert client.patch(url, {"parent": None}, format="json").json()["parent"] is None
+
+
+@pytest.mark.django_db
 def test_done_through_the_plain_api_bills_nothing(client, customer):
     r = client.post(
         "/api/v1/tasks/",

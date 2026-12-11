@@ -4,14 +4,24 @@ import { computed, ref, watch } from 'vue'
 import { tasksApi, type Task } from '../api'
 
 // The open tasks of a customer (without one: all open tasks), plus the selected one.
-const props = defineProps<{ customerId?: string | null }>()
+// `all` offers finished tasks too, `exclude` leaves one task out (a task is not its own parent).
+const props = defineProps<{
+  customerId?: string | null
+  all?: boolean
+  exclude?: string
+  placeholder?: string
+}>()
 const emit = defineEmits<{ select: [task: Task | null] }>()
 const model = defineModel<string | null>()
 const tasks = ref<Task[]>([])
 
 const options = computed(() =>
   tasks.value
-    .filter((task) => task.status !== 'done' || task.id === model.value)
+    .filter(
+      (task) =>
+        task.id !== props.exclude &&
+        (props.all || task.status !== 'done' || task.id === model.value),
+    )
     .map((task) => ({ id: task.id, label: [task.number, task.title].filter(Boolean).join(' ') })),
 )
 
@@ -36,6 +46,7 @@ watch(() => props.customerId, load, { immediate: true })
     :options="options"
     option-label="label"
     option-value="id"
+    :placeholder="placeholder"
     filter
     show-clear
     class="w-full"

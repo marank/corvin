@@ -3262,6 +3262,8 @@ export interface components {
             project?: string | null;
             /** Format: uuid */
             visit?: string | null;
+            /** Format: uuid */
+            parent?: string | null;
             title?: string;
             description?: string;
             /** Format: date */
@@ -3555,6 +3557,10 @@ export interface components {
             readonly project_name: string;
             /** Format: uuid */
             visit?: string | null;
+            /** Format: uuid */
+            parent?: string | null;
+            readonly parent_number: string;
+            readonly parent_title: string;
             title: string;
             description?: string;
             /** Format: date */
@@ -3591,6 +3597,8 @@ export interface components {
             project?: string | null;
             /** Format: uuid */
             visit?: string | null;
+            /** Format: uuid */
+            parent?: string | null;
             title: string;
             description?: string;
             /** Format: date */
@@ -7474,6 +7482,7 @@ export interface operations {
                 page?: number;
                 /** @description Anzahl der pro Seite zurückzugebenden Ergebnisse. */
                 page_size?: number;
+                parent?: string;
                 /**
                  * @description * `low` - Low
                  *     * `medium` - Medium
