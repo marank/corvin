@@ -189,18 +189,19 @@
     "reopen": "Wieder öffnen",
     "edit": "Aufgabe bearbeiten",
     "complete": "Abschließen",
-    "completeTitle": "Aufgabe abschließen",
+    "completeConfirm": "Aufgabe als erledigt abschließen?",
     "billing": "Abrechnung",
+    "billingKind": "Abrechnungsart",
     "billings": { "none": "Keine", "fixed": "Feste Stunden", "entries": "Zeiteinträge" },
     "fixedHours": "Stunden",
     "completedOn": "Abgeschlossen am",
     "logged": "Erfasste Zeit",
     "billingStatus": { "open": "Nicht abgerechnet", "invoiced": "Abgerechnet" },
-    "changeBilling": "Abrechnung ändern",
     "billedOn": "Abgerechnet mit",
     "unlink": "Lösen",
     "parent": "Übergeordnete Aufgabe",
-    "subtasks": "Unteraufgaben"
+    "subtasks": "Unteraufgaben",
+    "openParent": "Übergeordnete Aufgabe öffnen"
   },
   "time": {
     "title": "Zeiterfassung",

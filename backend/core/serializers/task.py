@@ -1,16 +1,15 @@
 from typing import Any
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from core.models import Task
 from core.services.task_billing import (
+    apply_edit,
     billing_status,
     check_editable,
     check_parent,
-    follow_status,
     logged_minutes,
 )
 
@@ -43,22 +42,11 @@ class TaskSerializer(NumberedSerializer[Task]):
                 check_editable(self.instance, attrs)
             if "parent" in attrs:
                 check_parent(self.instance, attrs["parent"])
+            apply_edit(self.instance, attrs)
         except DjangoValidationError as e:
             detail = e.message_dict if hasattr(e, "error_dict") else {"detail": e.messages}
             raise serializers.ValidationError(detail) from e
         return attrs
-
-    def create(self, validated_data: dict[str, Any]) -> Task:
-        if validated_data.get("status") == Task.Status.DONE:
-            validated_data["completed_on"] = timezone.localdate()
-        return super().create(validated_data)
-
-    def update(self, instance: Task, validated_data: dict[str, Any]) -> Task:
-        try:
-            follow_status(instance, validated_data.get("status", instance.status))
-        except DjangoValidationError as e:
-            raise serializers.ValidationError({"detail": e.messages}) from e
-        return super().update(instance, validated_data)
 
     class Meta:
         model = Task
@@ -89,11 +77,8 @@ class TaskSerializer(NumberedSerializer[Task]):
             "created_at",
             "updated_at",
         ]
-        # Completing a task sets what it bills (the `complete` action), invoicing links it.
+        # Invoicing links it.
         read_only_fields = [
-            "billing",
-            "fixed_hours",
-            "completed_on",
             "invoice",
             "created_at",
             "updated_at",

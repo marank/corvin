@@ -9,6 +9,7 @@ const props = defineProps<{
   options: { label: string; value: T }[]
   size?: 'small' | 'large'
   fluid?: boolean
+  disabled?: boolean
 }>()
 const emit = defineEmits<{ 'update:modelValue': [value: T] }>()
 
@@ -70,6 +71,7 @@ onBeforeUnmount(() => {
     :allow-empty="false"
     :size="size"
     :fluid="fluid"
+    :disabled="disabled"
     class="app-segmented"
     :class="{ 'app-segmented-sliding': sliding }"
     :style="indicator ? { '--seg-left': indicator.left, '--seg-width': indicator.width } : {}"

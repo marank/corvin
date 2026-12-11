@@ -21,7 +21,7 @@ describe('TaskDetailView', () => {
     const api = noAttachments(pickers(mockApi()))
     const state = { task: task({ id: 't1', project: 'prj-1', ...over }), entries }
     api.get('/tasks/t1/', () => state.task)
-    api.get('/tasks/', () => page([state.task]))
+    api.get('/tasks/', (call) => page(call.query.get('parent') ? [] : [state.task]))
     api.get('/time-tracking/', () => page(state.entries))
     return { api, state }
   }
@@ -33,7 +33,6 @@ describe('TaskDetailView', () => {
     await open()
     expect(screen.text()).toContain('A-001 · Acme GmbH')
     expect(screen.input(t('tasks.task')).value).toBe('Backup prüfen')
-    expect(screen.text()).toContain(`${t('tasks.logged')}2:00 h`)
     expect(activeTab('last').row('Skript angepasst').textContent).toContain('2:00 h')
     expect(api.requests('GET', '/time-tracking/')[0]!.query.get('task')).toBe('t1')
   })
@@ -52,25 +51,37 @@ describe('TaskDetailView', () => {
     expect(toasts()).toEqual([t('common.saved')])
   })
 
-  it('completes the task with fixed hours and shows what it bills', async () => {
-    const { api, state } = backend()
-    api.post('/tasks/t1/complete/', (call) => {
-      state.task = { ...state.task, status: 'done', billing_status: 'open' }
-      return Object.assign(state.task, call.body)
-    })
+  it('completes the task with what the form bills after a yes', async () => {
+    const { api } = backend()
+    api.put('/tasks/t1/', (call) => ({
+      ...(call.body as Task),
+      completed_on: (call.body as Task).completed_on ?? '2026-11-23',
+    }))
     await open()
+    await click(screen.button(t('tasks.billings.fixed')))
+    await type(screen.input(t('tasks.fixedHours')), '4')
     await click(screen.button(t('tasks.complete')))
-    const modal = dialog(t('tasks.completeTitle'))
-    await type(modal.input(t('tasks.fixedHours')), '4')
-    await click(modal.button(t('tasks.complete')))
-    expect(api.lastBody('POST', '/tasks/t1/complete/')).toMatchObject({
+    await answerConfirm(t('common.yes'))
+    expect(api.lastBody('PUT', '/tasks/t1/')).toMatchObject({
+      status: 'done',
       billing: 'fixed',
       fixed_hours: 4,
+      completed_on: null,
     })
-    expect(screen.text()).toContain(t('tasks.billings.fixed'))
-    expect(screen.text()).toContain('4:00 h')
-    expect(screen.text()).toContain(t('tasks.billingStatus.open'))
-    expect(screen.hasButton(t('tasks.changeBilling'))).toBe(true)
+    // The day the server set, still editable.
+    const day = screen.input(t('tasks.completedOn'))
+    expect(day.disabled).toBe(false)
+    expect(day.value).toBe('23.11.2026')
+  })
+
+  it('stays open when completing fails', async () => {
+    const { api } = backend()
+    api.put('/tasks/t1/', reply(400, { billing: ['Nope.'] }))
+    await open()
+    await click(screen.button(t('tasks.complete')))
+    await answerConfirm(t('common.yes'))
+    expect(api.lastBody('PUT', '/tasks/t1/')).toMatchObject({ status: 'done' })
+    expect(screen.field(t('common.status')).textContent).toContain(t('tasks.status.open'))
   })
 
   it('links the invoice of a billed task and reports why it stays done', async () => {
@@ -86,7 +97,7 @@ describe('TaskDetailView', () => {
     api.patch('/tasks/t1/', reply(400, { detail: ['Billed on RE-2026-001.'] }))
     await open()
     expect(screen.button('RE-2026-001').getAttribute('href')).toBe('/invoices/inv-1')
-    expect(screen.hasButton(t('tasks.changeBilling'))).toBe(false)
+    expect(screen.input(t('tasks.fixedHours')).disabled).toBe(true)
     await click(screen.button(t('tasks.reopen')))
     expect(toasts().join()).toContain('Billed on RE-2026-001.')
   })
@@ -96,16 +107,18 @@ describe('TaskDetailView', () => {
       { status: 'done', billing: 'entries', logged_minutes: 120, billing_status: 'open' },
       [linked],
     )
-    api.post('/tasks/t1/complete/', (call) =>
-      task({ id: 't1', status: 'done', ...(call.body as Partial<Task>) }),
-    )
+    api.put('/tasks/t1/', (call) => call.body)
     api.delete('/tasks/t1/')
     const { router } = await open()
-    await click(screen.button(t('tasks.changeBilling')))
-    const modal = dialog(t('tasks.completeTitle'))
-    await click(modal.button(t('tasks.billings.none')))
-    await click(modal.button(t('tasks.complete')))
-    expect(api.lastBody('POST', '/tasks/t1/complete/')).toMatchObject({ billing: 'none' })
+    // The entries' sum, not editable.
+    const hours = screen.input(t('tasks.fixedHours'))
+    expect(hours.disabled).toBe(true)
+    expect(hours.value).toBe('2 h')
+    await click(screen.button(t('tasks.billings.fixed')))
+    expect(screen.input(t('tasks.fixedHours')).disabled).toBe(false)
+    await type(screen.input(t('tasks.fixedHours')), '3')
+    await click(screen.button(t('common.save')))
+    expect(api.lastBody('PUT', '/tasks/t1/')).toMatchObject({ billing: 'fixed', fixed_hours: 3 })
 
     await click(activeTab('last').row('Skript angepasst'))
     expect(dialog(t('time.editEntry')).input(t('time.description')).value).toBe('Skript angepasst')
@@ -162,20 +175,19 @@ describe('TaskDetailView', () => {
       page(
         call.query.get('parent') === 't1'
           ? [task({ id: 't2', number: 'A-002', title: 'Recherche', status: 'done' })]
-          : [],
+          : [task({ id: 't9', number: 'A-009', title: 'Neue Client-PCs' })],
       ),
     )
     api.get('/tasks/t2/', () => task({ id: 't2', number: 'A-002', title: 'Recherche' }))
     const { router } = await open()
-    expect(screen.button('A-009 Neue Client-PCs').getAttribute('href')).toBe('/tasks/t9')
-    expect(screen.text()).toContain(t('tasks.subtasks'))
-    const subtask = screen.button(/Recherche/)
-    expect(subtask.getAttribute('href')).toBe('/tasks/t2')
+    expect(screen.root.querySelector(`[aria-label="${t('tasks.openParent')}"]`)).not.toBeNull()
+    // The subtasks come first, a click opens one on the same page.
+    const subtask = activeTab('last').row('Recherche')
     expect(subtask.textContent).toContain(t('tasks.status.done'))
-    // The same page shows the other task.
     state.task = task({ id: 't2', number: 'A-002', title: 'Recherche' })
-    await router.push('/tasks/t2')
+    await click(subtask)
     await settle()
+    expect(router.currentRoute.value.path).toBe('/tasks/t2')
     expect(screen.input(t('tasks.task')).value).toBe('Recherche')
   })
 

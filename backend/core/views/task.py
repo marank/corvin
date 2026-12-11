@@ -1,8 +1,6 @@
-from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any
 
-from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import QuerySet
 from django.utils.translation import gettext as _
 from drf_spectacular.types import OpenApiTypes
@@ -18,19 +16,9 @@ from core.models import Customer, Invoice, Project, Task
 from core.request_helpers import request_user
 from core.serializers import TaskSerializer
 from core.services.numbering import next_number
-from core.services.task_billing import billable_tasks, complete, with_figures
+from core.services.task_billing import billable_tasks, with_figures
 
 from .base import OwnedViewSet, owned_param
-
-
-class CompleteTaskSerializer(serializers.Serializer[Any]):
-    billing = serializers.ChoiceField(choices=Task.Billing.choices, default=Task.Billing.NONE)
-    # With `fixed`: the hours to bill.
-    fixed_hours = serializers.DecimalField(
-        max_digits=7, decimal_places=2, min_value=Decimal("0.01"), required=False, allow_null=True
-    )
-    # Omitted: today. The hourly rate of this day applies.
-    completed_on = serializers.DateField(required=False, allow_null=True)
 
 
 class _BillableTasksSerializer(serializers.Serializer[Any]):
@@ -53,22 +41,6 @@ class TaskViewSet(OwnedViewSet[Task]):
         if instance.invoice_id:
             raise ValidationError(_("The task is billed on an invoice and cannot be deleted."))
         super().perform_destroy(instance)
-
-    @extend_schema(request=CompleteTaskSerializer, responses=TaskSerializer)
-    @action(detail=True, methods=["post"])
-    def complete(self, request: Request, pk: str | None = None) -> Response:
-        """Marks the task done and sets what it bills: nothing, fixed hours or its time
-        entries."""
-        ser = CompleteTaskSerializer(data=request.data)
-        ser.is_valid(raise_exception=True)
-        task = self.get_object()
-        try:
-            complete(task, **ser.validated_data)
-        except DjangoValidationError as e:
-            detail = e.message_dict if hasattr(e, "error_dict") else {"detail": e.messages}
-            raise ValidationError(detail) from e
-        task = self.get_queryset().get(pk=task.pk)
-        return Response(TaskSerializer(task, context={"request": request}).data)
 
     @extend_schema(
         parameters=[

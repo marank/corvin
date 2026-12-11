@@ -409,10 +409,6 @@ export const tasksApi = {
   update: (id: string, d: Partial<Task>) => api.put<Task>(`${base}/tasks/${id}/`, d),
   get: (id: string) => api.get<Task>(`${base}/tasks/${id}/`),
   patch: (id: string, d: Partial<Task>) => api.patch<Task>(`${base}/tasks/${id}/`, d),
-  complete: (
-    id: string,
-    d: { billing: Task['billing']; fixed_hours?: number | null; completed_on?: string | null },
-  ) => api.post<Task>(`${base}/tasks/${id}/complete/`, d),
   // Completed tasks with fixed hours no invoice bills yet.
   billable: (params: string) => api.get<Task[]>(`${base}/tasks/billable/?${params}`),
   remove: (id: string) => api.delete(`${base}/tasks/${id}/`),

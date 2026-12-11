@@ -189,18 +189,19 @@
     "reopen": "Reopen",
     "edit": "Edit task",
     "complete": "Complete",
-    "completeTitle": "Complete task",
+    "completeConfirm": "Mark the task as done?",
     "billing": "Billing",
+    "billingKind": "Billing type",
     "billings": { "none": "None", "fixed": "Fixed hours", "entries": "Time entries" },
     "fixedHours": "Hours",
     "completedOn": "Completed on",
     "logged": "Logged time",
     "billingStatus": { "open": "Not invoiced", "invoiced": "Invoiced" },
-    "changeBilling": "Change billing",
     "billedOn": "Billed on",
     "unlink": "Unlink",
     "parent": "Parent task",
-    "subtasks": "Subtasks"
+    "subtasks": "Subtasks",
+    "openParent": "Open parent task"
   },
   "time": {
     "title": "Time tracking",

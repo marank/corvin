@@ -29,7 +29,7 @@ def task(user, customer, project):
 
 
 def _complete(client, task, **data):
-    return client.post(f"/api/v1/tasks/{task.id}/complete/", data, format="json")
+    return client.patch(f"/api/v1/tasks/{task.id}/", {"status": "done", **data}, format="json")
 
 
 def _fixed(client, task, hours="3", on="2026-09-10"):
@@ -110,13 +110,13 @@ def test_fixed_hours_replace_the_tasks_entries(client, customer, task, rate, mak
     lines = client.post("/api/v1/invoices/consolidate_preview/", body, format="json").json()
     assert [line["entry_ids"] for line in lines["lines"]] == [[str(other.id)]]
 
-    # Reopened, the entries bill again.
+    # Reopened, the billing stays planned and the entries still don't bill.
     r = client.patch(f"/api/v1/tasks/{task.id}/", {"status": "open"}, format="json")
-    assert (r.json()["billing"], r.json()["fixed_hours"], r.json()["completed_on"]) == (
-        "none",
-        None,
-        None,
-    )
+    assert (r.json()["billing"], r.json()["billing_status"]) == ("fixed", "none")
+    lines = client.post("/api/v1/invoices/consolidate_preview/", body, format="json").json()
+    assert len(lines["lines"]) == 1
+    # Without fixed hours they bill again.
+    client.patch(f"/api/v1/tasks/{task.id}/", {"billing": "none"}, format="json")
     lines = client.post("/api/v1/invoices/consolidate_preview/", body, format="json").json()
     assert len(lines["lines"]) == 2
 
@@ -150,7 +150,7 @@ def test_billing_links_the_task_and_deleting_the_line_releases_it(client, custom
         client.patch(f"/api/v1/tasks/{task.id}/", {"status": "open"}, format="json").status_code
         == 400
     )
-    assert _complete(client, task).status_code == 400
+    assert _complete(client, task, billing="none").status_code == 400
 
     item = invoice.items.get()
     assert client.delete(f"/api/v1/invoice-items/{item.id}/").status_code == 204
@@ -294,6 +294,39 @@ def test_tasks_link_to_a_parent_without_sharing_hours(client, user, customer, ta
     assert _billable(client, customer) == [str(task.id)]
     assert client.get(f"/api/v1/tasks/{parent.id}/").json()["logged_minutes"] == 0
     assert client.patch(url, {"parent": None}, format="json").json()["parent"] is None
+
+
+@pytest.mark.django_db
+def test_the_form_sets_what_a_task_bills(client, customer, task, rate, make_entry):
+    url = f"/api/v1/tasks/{task.id}/"
+    # Planned on an open task, billed once it is done.
+    r = client.patch(url, {"billing": "fixed", "fixed_hours": "2"}, format="json")
+    assert (r.json()["fixed_hours"], r.json()["billing_status"]) == ("2.00", "none")
+    assert client.patch(url, {"billing": "entries"}, format="json").json()["fixed_hours"] is None
+    assert client.patch(url, {"billing": "fixed"}, format="json").status_code == 400
+    # The completion day is kept as given; done without one, it is today.
+    r = client.patch(url, {"completed_on": "2026-09-01"}, format="json")
+    assert r.json()["completed_on"] == "2026-09-01"
+    body = {"completed_on": None, "status": "done", "billing": "none"}
+    r = client.patch(url, body, format="json")
+    assert r.json()["completed_on"] is not None
+    client.patch(url, {"status": "open"}, format="json")
+
+    body = {"status": "done", "billing": "fixed", "fixed_hours": "3", "completed_on": "2026-09-10"}
+    r = client.patch(url, body, format="json")
+    assert (r.json()["completed_on"], r.json()["billing_status"]) == ("2026-09-10", "open")
+    # Still changeable once done, until an invoice bills it.
+    r = client.patch(url, {"fixed_hours": "4", "completed_on": "2026-09-11"}, format="json")
+    assert (r.status_code, r.json()["fixed_hours"]) == (200, "4.00")
+    assert client.patch(url, {"billing": "entries"}, format="json").status_code == 400
+    make_entry(task=task)
+    assert client.patch(url, {"billing": "entries"}, format="json").status_code == 200
+
+    _fixed(client, task)
+    body = _payload(customer, {"task_id": str(task.id)})
+    assert client.post("/api/v1/invoices/consolidate/", body, format="json").status_code == 201
+    assert client.patch(url, {"fixed_hours": "5"}, format="json").status_code == 400
+    assert client.patch(url, {"status": "open"}, format="json").status_code == 400
 
 
 @pytest.mark.django_db

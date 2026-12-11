@@ -7183,63 +7183,6 @@
                 }
             }
         },
-        "/api/v1/tasks/{id}/complete/": {
-            "post": {
-                "operationId": "tasks_complete_create",
-                "description": "Marks the task done and sets what it bills: nothing, fixed hours or its time\nentries.",
-                "parameters": [
-                    {
-                        "in": "path",
-                        "name": "id",
-                        "schema": {
-                            "type": "string",
-                            "format": "uuid"
-                        },
-                        "description": "Ein UUID-String, der task identifiziert.",
-                        "required": true
-                    }
-                ],
-                "tags": [
-                    "tasks"
-                ],
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/CompleteTaskRequest"
-                            }
-                        },
-                        "application/x-www-form-urlencoded": {
-                            "schema": {
-                                "$ref": "#/components/schemas/CompleteTaskRequest"
-                            }
-                        },
-                        "multipart/form-data": {
-                            "schema": {
-                                "$ref": "#/components/schemas/CompleteTaskRequest"
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "cookieAuth": []
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/Task"
-                                }
-                            }
-                        },
-                        "description": ""
-                    }
-                }
-            }
-        },
         "/api/v1/tasks/billable/": {
             "get": {
                 "operationId": "tasks_billable_list",
@@ -10177,30 +10120,6 @@
                     "decimal_separator",
                     "thousands_separator"
                 ]
-            },
-            "CompleteTaskRequest": {
-                "type": "object",
-                "properties": {
-                    "billing": {
-                        "allOf": [
-                            {
-                                "$ref": "#/components/schemas/BillingEnum"
-                            }
-                        ],
-                        "default": "none"
-                    },
-                    "fixed_hours": {
-                        "type": "string",
-                        "format": "decimal",
-                        "pattern": "^-?\\d{0,5}(?:\\.\\d{0,2})?$",
-                        "nullable": true
-                    },
-                    "completed_on": {
-                        "type": "string",
-                        "format": "date",
-                        "nullable": true
-                    }
-                }
             },
             "ConsolidatePreview": {
                 "type": "object",
@@ -13896,6 +13815,20 @@
                         "type": "integer",
                         "maximum": 2147483647,
                         "minimum": 0
+                    },
+                    "billing": {
+                        "$ref": "#/components/schemas/BillingEnum"
+                    },
+                    "fixed_hours": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,5}(?:\\.\\d{0,2})?$",
+                        "nullable": true
+                    },
+                    "completed_on": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
                     }
                 }
             },
@@ -14686,24 +14619,17 @@
                         "minimum": 0
                     },
                     "billing": {
-                        "allOf": [
-                            {
-                                "$ref": "#/components/schemas/BillingEnum"
-                            }
-                        ],
-                        "readOnly": true
+                        "$ref": "#/components/schemas/BillingEnum"
                     },
                     "fixed_hours": {
                         "type": "string",
                         "format": "decimal",
                         "pattern": "^-?\\d{0,5}(?:\\.\\d{0,2})?$",
-                        "readOnly": true,
                         "nullable": true
                     },
                     "completed_on": {
                         "type": "string",
                         "format": "date",
-                        "readOnly": true,
                         "nullable": true
                     },
                     "invoice": {
@@ -14740,12 +14666,9 @@
                     }
                 },
                 "required": [
-                    "billing",
                     "billing_status",
-                    "completed_on",
                     "created_at",
                     "customer_name",
-                    "fixed_hours",
                     "id",
                     "invoice",
                     "invoice_number",
@@ -14825,6 +14748,20 @@
                         "type": "integer",
                         "maximum": 2147483647,
                         "minimum": 0
+                    },
+                    "billing": {
+                        "$ref": "#/components/schemas/BillingEnum"
+                    },
+                    "fixed_hours": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,5}(?:\\.\\d{0,2})?$",
+                        "nullable": true
+                    },
+                    "completed_on": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
                     }
                 },
                 "required": [

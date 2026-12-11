@@ -1,4 +1,4 @@
-"""Tasks: completing them and billing them.
+"""Tasks: what they bill.
 
 A completed task bills nothing, a fixed number of hours (one invoice line, at the hourly
 rate of the day it was completed) or its time entries (through the normal consolidation).
@@ -11,7 +11,6 @@ from typing import Any, NotRequired, TypedDict
 
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
-from django.db import transaction
 from django.db.models import Exists, OuterRef, Q, QuerySet, Subquery, Sum
 from django.db.models.functions import Coalesce
 from django.utils import timezone
@@ -82,54 +81,59 @@ def _require_unbilled(task: Task) -> None:
         )
 
 
-def _check_billing(task: Task, billing: str, fixed_hours: Decimal | None) -> None:
+def _check_billing(
+    task: Task | None, *, billing: str, fixed_hours: Decimal | None, has_customer: bool, done: bool
+) -> None:
+    entries = task.time_entries.all() if task is not None else TimeEntry.objects.none()
     if billing == Task.Billing.FIXED:
         if not fixed_hours or fixed_hours <= 0:
             raise ValidationError({"fixed_hours": _("Enter the hours to bill.")})
-        if task.customer_id is None:
+        if not has_customer:
             raise ValidationError({"billing": _("A billed task needs a customer.")})
-        if task.time_entries.filter(invoice__isnull=False).exists():
+        if entries.filter(invoice__isnull=False).exists():
             raise ValidationError({"billing": _("Time entries of the task are already invoiced.")})
-    elif billing == Task.Billing.ENTRIES and not task.time_entries.exists():
+    # An open task may plan to bill entries it doesn't have yet.
+    elif billing == Task.Billing.ENTRIES and done and not entries.exists():
         raise ValidationError({"billing": _("The task has no time entries.")})
 
 
-@transaction.atomic
-def complete(
-    task: Task,
-    *,
-    billing: str = Task.Billing.NONE,
-    fixed_hours: Decimal | None = None,
-    completed_on: date | None = None,
-) -> Task:
-    """Marks the task done and sets what it bills (also for a task already done, until an
-    invoice bills it)."""
-    _require_unbilled(task)
-    _check_billing(task, billing, fixed_hours)
-    task.status = Task.Status.DONE
-    task.billing = billing
-    task.fixed_hours = fixed_hours if billing == Task.Billing.FIXED else None
-    task.completed_on = completed_on or timezone.localdate()
-    task.save()
-    return task
+_BILLING_FIELDS = ("billing", "fixed_hours", "completed_on")
 
 
-def follow_status(task: Task, status: str) -> None:
-    """Keeps the billing fields in step when the status is edited directly (not saved):
-    done without `complete` bills nothing, a reopened task forgets its billing."""
-    if status == task.status:
-        return
-    if status == Task.Status.DONE:
-        task.completed_on = timezone.localdate()
-    elif task.status == Task.Status.DONE:
+def apply_edit(task: Task | None, attrs: dict[str, Any]) -> None:
+    """Checks an edit of a task (None: a new one) and completes it: a task done without a
+    completion day is done today; what it bills stays planned until it is done. An invoiced
+    task keeps its billing and stays done."""
+
+    def current(name: str, default: Any = None) -> Any:
+        return attrs[name] if name in attrs else getattr(task, name, default)
+
+    status = current("status", Task.Status.OPEN)
+    billing = current("billing", Task.Billing.NONE)
+    if billing != Task.Billing.FIXED:
+        attrs["fixed_hours"] = None
+    if status == Task.Status.DONE and not current("completed_on"):
+        attrs["completed_on"] = timezone.localdate()
+    if (
+        task is not None
+        and task.invoice_id
+        and any(
+            attrs.get(name, getattr(task, name)) != getattr(task, name)
+            for name in ("status", *_BILLING_FIELDS)
+        )
+    ):
         _require_unbilled(task)
-        task.billing = Task.Billing.NONE
-        task.fixed_hours = None
-        task.completed_on = None
+    _check_billing(
+        task,
+        billing=billing,
+        fixed_hours=current("fixed_hours"),
+        has_customer=current("customer") is not None,
+        done=status == Task.Status.DONE,
+    )
 
 
-# Fields a finished task may still change: where it sits, not what it is.
-_OPEN_FIELDS = {"status", "parent", "position"}
+# Fields a finished task may still change: where it sits and what it bills.
+_OPEN_FIELDS = {"status", "parent", "position", *_BILLING_FIELDS}
 
 
 def check_editable(task: Task, changes: dict[str, Any]) -> None:

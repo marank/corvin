@@ -21,11 +21,11 @@ import AppDateInput from '../components/ui/AppDateInput.vue'
 import AppDateTimeDisplay from '../components/ui/AppDateTimeDisplay.vue'
 import CustomerSelect from '../components/CustomerSelect.vue'
 import ProjectSelect from '../components/ProjectSelect.vue'
-import TaskCompleteDialog from '../components/TaskCompleteDialog.vue'
 import TaskSelect from '../components/TaskSelect.vue'
 import { tasksApi, type Task } from '../api'
 import { useNotify } from '../composables/useNotify'
 import { useConfirmDelete } from '../composables/useConfirmDelete'
+import { useConfirmComplete } from '../composables/useConfirmComplete'
 import { usePagination } from '../composables/usePagination'
 import { tableStateKeys } from '../tableStateKeys'
 import { priorityValues as priorities, taskStatusValues as statuses } from '../utils/enums'
@@ -37,9 +37,9 @@ const isOverdue = (task: { due_date: string | null; status: string }) =>
   !!task.due_date && task.due_date < today && task.status !== 'done'
 const notify = useNotify()
 const confirmDelete = useConfirmDelete()
+const confirmComplete = useConfirmComplete()
 const rows = ref<Task[]>([])
 const modal = ref<InstanceType<typeof AppModal>>()
-const completeDialog = ref<InstanceType<typeof TaskCompleteDialog>>()
 const form = ref<Partial<Task>>({ priority: 'medium', status: 'open' })
 const preset = useQueryFilters()
 const filters = ref({
@@ -108,21 +108,18 @@ function replace(saved: Task) {
   rows.value = rows.value.map((row) => (row.id === saved.id ? saved : row))
 }
 
-// Done: reopened. Open: completed, asking what it bills where there is something to bill.
-async function toggleDone(task: Task) {
-  if (task.status !== 'done' && (task.customer || task.logged_minutes)) {
-    completeDialog.value?.open(task)
-    return
-  }
+async function setStatus(task: Task, status: string) {
   try {
-    replace(
-      task.status === 'done'
-        ? await tasksApi.patch(task.id, { status: 'open' })
-        : await tasksApi.complete(task.id, { billing: 'none' }),
-    )
+    replace(await tasksApi.patch(task.id, { status }))
   } catch (e) {
     notify.error(e)
   }
+}
+
+// Done: reopened. Open: completed after a yes, billing what its page planned.
+function toggleDone(task: Task) {
+  if (task.status === 'done') void setStatus(task, 'open')
+  else confirmComplete(() => setStatus(task, 'done'))
 }
 </script>
 
@@ -354,6 +351,5 @@ async function toggleDone(task: Task) {
         </template>
       </AppFormTabs>
     </AppModal>
-    <TaskCompleteDialog ref="completeDialog" @done="replace" />
   </div>
 </template>

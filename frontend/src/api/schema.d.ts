@@ -1368,26 +1368,6 @@ export interface paths {
         patch: operations["tasks_partial_update"];
         trace?: never;
     };
-    "/api/v1/tasks/{id}/complete/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * @description Marks the task done and sets what it bills: nothing, fixed hours or its time
-         *     entries.
-         */
-        post: operations["tasks_complete_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/tasks/billable/": {
         parameters: {
             query?: never;
@@ -1979,14 +1959,6 @@ export interface components {
             timer_counts_during_break?: boolean;
             always_show_timer_widget?: boolean;
             open_stopped_time_entry?: components["schemas"]["OpenStoppedTimeEntryEnum"];
-        };
-        CompleteTaskRequest: {
-            /** @default none */
-            billing: components["schemas"]["BillingEnum"];
-            /** Format: decimal */
-            fixed_hours?: string | null;
-            /** Format: date */
-            completed_on?: string | null;
         };
         ConsolidatePreview: {
             lines: components["schemas"]["PreviewLine"][];
@@ -3271,6 +3243,11 @@ export interface components {
             priority?: components["schemas"]["PriorityEnum"];
             status?: components["schemas"]["TaskStatusEnum"];
             position?: number;
+            billing?: components["schemas"]["BillingEnum"];
+            /** Format: decimal */
+            fixed_hours?: string | null;
+            /** Format: date */
+            completed_on?: string | null;
         };
         /** @description Sets owner from the request and scopes FK fields to the owner. */
         PatchedTaxRuleRequest: {
@@ -3568,11 +3545,11 @@ export interface components {
             priority?: components["schemas"]["PriorityEnum"];
             status?: components["schemas"]["TaskStatusEnum"];
             position?: number;
-            readonly billing: components["schemas"]["BillingEnum"];
+            billing?: components["schemas"]["BillingEnum"];
             /** Format: decimal */
-            readonly fixed_hours: string | null;
+            fixed_hours?: string | null;
             /** Format: date */
-            readonly completed_on: string | null;
+            completed_on?: string | null;
             /** Format: uuid */
             readonly invoice: string | null;
             readonly invoice_number: string;
@@ -3606,6 +3583,11 @@ export interface components {
             priority?: components["schemas"]["PriorityEnum"];
             status?: components["schemas"]["TaskStatusEnum"];
             position?: number;
+            billing?: components["schemas"]["BillingEnum"];
+            /** Format: decimal */
+            fixed_hours?: string | null;
+            /** Format: date */
+            completed_on?: string | null;
         };
         /**
          * @description * `open` - Open
@@ -7627,34 +7609,6 @@ export interface operations {
                 "application/json": components["schemas"]["PatchedTaskRequest"];
                 "application/x-www-form-urlencoded": components["schemas"]["PatchedTaskRequest"];
                 "multipart/form-data": components["schemas"]["PatchedTaskRequest"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Task"];
-                };
-            };
-        };
-    };
-    tasks_complete_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Ein UUID-String, der task identifiziert. */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["CompleteTaskRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["CompleteTaskRequest"];
-                "multipart/form-data": components["schemas"]["CompleteTaskRequest"];
             };
         };
         responses: {

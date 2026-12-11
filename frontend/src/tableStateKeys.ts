@@ -28,6 +28,7 @@ export const tableStateKeys = {
   invoiceSourceTrips: 'invoice-source-trips-v1',
   invoiceSourceTasks: 'invoice-source-tasks-v1',
   taskTimeEntries: 'task-time-entries-v1',
+  taskSubtasks: 'task-subtasks-v1',
   invoiceManualLines: 'invoice-manual-lines-v3',
   invoiceLines: 'invoice-lines-v1',
   invoiceItems: 'invoice-items-v3',

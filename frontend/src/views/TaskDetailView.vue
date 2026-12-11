@@ -29,11 +29,12 @@ import AttachmentList from '../components/AttachmentList.vue'
 import CustomerSelect from '../components/CustomerSelect.vue'
 import ProjectSelect from '../components/ProjectSelect.vue'
 import TaskSelect from '../components/TaskSelect.vue'
-import TaskCompleteDialog from '../components/TaskCompleteDialog.vue'
+import TaskBillingFields from '../components/TaskBillingFields.vue'
 import TimeEntryForm from '../components/TimeEntryForm.vue'
 import { tasksApi, timeTrackingApi, type Task, type TimeEntry } from '../api'
 import { useNotify } from '../composables/useNotify'
 import { useConfirmDelete } from '../composables/useConfirmDelete'
+import { useConfirmComplete } from '../composables/useConfirmComplete'
 import { useLoadFailed } from '../composables/useLoadFailed'
 import { useTabQuery } from '../composables/useTabQuery'
 import { useUnsavedChanges } from '../composables/useUnsavedChanges'
@@ -41,11 +42,12 @@ import { tableStateKeys } from '../tableStateKeys'
 import { priorityValues as priorities, taskStatusValues as statuses } from '../utils/enums'
 
 const { t } = useI18n()
-const tab = useTabQuery('entries', ['entries', 'attachments'])
+const tab = useTabQuery('subtasks', ['subtasks', 'entries', 'attachments'])
 const route = useRoute()
 const router = useRouter()
 const notify = useNotify()
 const confirmDelete = useConfirmDelete()
+const confirmComplete = useConfirmComplete()
 const id = computed(() => route.params.id as string)
 const task = ref<Task | null>(null)
 const form = ref<Partial<Task>>({})
@@ -53,16 +55,21 @@ const { markSaved } = useUnsavedChanges(form)
 const entries = ref<TimeEntry[]>([])
 const subtasks = ref<Task[]>([])
 const saving = ref(false)
-const completeDialog = ref<InstanceType<typeof TaskCompleteDialog>>()
 const entryModal = ref<InstanceType<typeof AppModal>>()
 const entryForm = ref<InstanceType<typeof TimeEntryForm>>()
 const editingEntry = ref<TimeEntry | null>(null)
 
 const done = computed(() => task.value?.status === 'done')
-// What a finished task bills: its fixed hours or its entries' time (none: nothing).
-const billedMinutes = computed(() => {
-  if (task.value?.billing === 'fixed') return (task.value.fixed_hours ?? 0) * 60
-  return task.value?.billing === 'entries' ? task.value.logged_minutes : null
+// Only the tabs with something in them (a finished task takes no new entries).
+const tabs = computed(() =>
+  (['subtasks', 'entries', 'attachments'] as const).filter((name) => {
+    if (name === 'subtasks') return subtasks.value.length > 0
+    return name !== 'entries' || !done.value || entries.value.length > 0
+  }),
+)
+const shownTab = computed({
+  get: () => (tabs.value.includes(tab.value) ? tab.value : tabs.value[0]!),
+  set: (value) => (tab.value = value),
 })
 
 function show(loaded: Task) {
@@ -91,16 +98,25 @@ watch(id, async () => {
   await load()
 })
 
-async function save() {
+async function save(): Promise<boolean> {
   saving.value = true
   try {
     show(await tasksApi.update(id.value, form.value))
     notify.ok(t('common.saved'))
+    return true
   } catch (e) {
     notify.error(e)
+    return false
   } finally {
     saving.value = false
   }
+}
+
+// Saves the form as done, with what it bills; without a completion day the server sets today.
+async function complete() {
+  const before = form.value.status
+  form.value.status = 'done'
+  if (!(await save())) form.value.status = before
 }
 
 async function reopen() {
@@ -162,7 +178,7 @@ async function unlink(entry: TimeEntry) {
           :label="t('tasks.complete')"
           icon="iconify lucide--circle-check"
           severity="secondary"
-          @click="completeDialog?.open(task)"
+          @click="confirmComplete(complete)"
         />
         <Button :label="t('common.save')" :loading="saving" @click="save" />
       </template>
@@ -188,15 +204,16 @@ async function unlink(entry: TimeEntry) {
                   :disabled="done"
               /></AppFormField>
               <AppFormField field="parent" :label="t('tasks.parent')" class="md:col-span-2">
-                <TaskSelect v-model="form.parent" all :exclude="id" />
-                <router-link
-                  v-if="task.parent"
-                  :to="`/tasks/${task.parent}`"
-                  class="text-sm text-primary"
-                  >{{
-                    [task.parent_number, task.parent_title].filter(Boolean).join(' ')
-                  }}</router-link
-                >
+                <div class="flex items-center gap-1">
+                  <TaskSelect v-model="form.parent" all :exclude="id" class="flex-1 min-w-0" />
+                  <AppIconButton
+                    v-if="form.parent"
+                    icon="iconify lucide--arrow-up-right"
+                    :label="t('tasks.openParent')"
+                    :title="t('tasks.openParent')"
+                    @click="router.push(`/tasks/${form.parent}`)"
+                  />
+                </div>
               </AppFormField>
               <AppFormField field="due_date" :label="t('tasks.dueDate')"
                 ><AppDateInput v-model="form.due_date as any" :disabled="done"
@@ -222,6 +239,15 @@ async function unlink(entry: TimeEntry) {
                 </AppFormField>
               </div>
             </div>
+            <TaskBillingFields
+              v-model:billing="form.billing!"
+              v-model:hours="form.fixed_hours"
+              v-model:completed-on="form.completed_on"
+              :logged-minutes="task.logged_minutes"
+              :disabled="!!task.invoice"
+              :invoice-id="task.invoice"
+              :invoice-number="task.invoice_number"
+            />
           </template>
           <template #report="{ fill }">
             <AppMarkdown v-if="done" :source="form.description ?? ''" class="p-1" />
@@ -236,82 +262,50 @@ async function unlink(entry: TimeEntry) {
           </template>
         </AppFormTabs>
 
-        <div class="flex flex-col gap-4 min-w-0">
-          <div
-            v-if="done || task.logged_minutes"
-            class="grid gap-4 grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]"
-          >
-            <div v-if="done" class="app-card p-4">
-              <div class="flex items-center justify-between gap-2">
-                <p class="text-sm text-surface-500">{{ t('tasks.billing') }}</p>
-                <AppStatusTag
-                  v-if="task.billing_status !== 'none'"
-                  :status="task.billing_status"
-                  :label="t(`tasks.billingStatus.${task.billing_status}`)"
-                />
-              </div>
-              <p class="text-xl font-semibold mt-1">
-                <AppDurationDisplay v-if="billedMinutes != null" :minutes="billedMinutes" />
-                <template v-else>{{ t('tasks.billings.none') }}</template>
-              </p>
-              <p v-if="task.billing !== 'none'" class="text-sm text-surface-500 mt-1">
-                {{ t(`tasks.billings.${task.billing}`) }}
-              </p>
-            </div>
-            <div v-if="done" class="app-card p-4">
-              <p class="text-sm text-surface-500">{{ t('tasks.completedOn') }}</p>
-              <p class="text-xl font-semibold mt-1">
-                <AppDateTimeDisplay :value="task.completed_on" />
-              </p>
-              <p v-if="task.invoice" class="text-sm text-surface-500 mt-1">
-                {{ t('tasks.billedOn') }}
-                <router-link :to="`/invoices/${task.invoice}`" class="text-primary">{{
-                  task.invoice_number || task.invoice
-                }}</router-link>
-              </p>
-              <button
-                v-else
-                type="button"
-                class="text-sm text-primary mt-1"
-                @click="completeDialog?.open(task)"
-              >
-                {{ t('tasks.changeBilling') }}
-              </button>
-            </div>
-            <div v-if="task.logged_minutes && task.billing !== 'entries'" class="app-card p-4">
-              <p class="text-sm text-surface-500">{{ t('tasks.logged') }}</p>
-              <p class="text-xl font-semibold mt-1">
-                <AppDurationDisplay :minutes="task.logged_minutes" />
-              </p>
-            </div>
-          </div>
-
-          <section v-if="subtasks.length" class="app-card">
-            <h2 class="font-semibold px-4 py-2">{{ t('tasks.subtasks') }}</h2>
-            <router-link
-              v-for="subtask in subtasks"
-              :key="subtask.id"
-              :to="`/tasks/${subtask.id}`"
-              class="flex items-center gap-3 px-4 py-2 border-t border-surface-100 dark:border-surface-800 text-sm hover:bg-surface-50 dark:hover:bg-surface-800"
-            >
-              <span class="w-16 shrink-0 tabular-nums text-surface-500">{{ subtask.number }}</span>
-              <span class="flex-1 min-w-0 truncate">{{ subtask.title }}</span>
-              <AppStatusTag
-                v-if="subtask.billing_status !== 'none'"
-                :status="subtask.billing_status"
-                :label="t(`tasks.billingStatus.${subtask.billing_status}`)"
-              />
-              <AppStatusTag :status="subtask.status" :label="t(`tasks.status.${subtask.status}`)" />
-            </router-link>
-          </section>
-
-          <Tabs v-model:value="tab">
+        <div class="min-w-0">
+          <Tabs v-model:value="shownTab">
             <TabList>
-              <Tab value="entries">{{ t('time.title') }}</Tab>
+              <Tab v-if="tabs.includes('subtasks')" value="subtasks">{{ t('tasks.subtasks') }}</Tab>
+              <Tab v-if="tabs.includes('entries')" value="entries">{{ t('time.title') }}</Tab>
               <Tab value="attachments">{{ t('customers.attachments') }}</Tab>
             </TabList>
             <TabPanels>
-              <TabPanel value="entries" class="pt-4">
+              <TabPanel v-if="tabs.includes('subtasks')" value="subtasks" class="pt-4">
+                <AppDataTable
+                  :rows="subtasks"
+                  :state-key="tableStateKeys.taskSubtasks"
+                  @row-click="(row: Task) => router.push(`/tasks/${row.id}`)"
+                >
+                  <Column
+                    field="number"
+                    :header="t('common.numberShort')"
+                    header-style="width: 6.5rem"
+                    sortable
+                  />
+                  <Column
+                    class="app-text app-fill"
+                    field="title"
+                    :header="t('tasks.task')"
+                    sortable
+                  />
+                  <Column field="status" :header="t('common.status')" sortable>
+                    <template #body="{ data }"
+                      ><AppStatusTag
+                        :status="data.status"
+                        :label="t(`tasks.status.${data.status}`)"
+                    /></template>
+                  </Column>
+                  <Column field="billing_status" :header="t('tasks.billing')">
+                    <template #body="{ data }"
+                      ><AppStatusTag
+                        v-if="data.billing_status !== 'none'"
+                        :status="data.billing_status"
+                        :label="t(`tasks.billingStatus.${data.billing_status}`)"
+                    /></template>
+                  </Column>
+                </AppDataTable>
+              </TabPanel>
+              <TabPanel v-if="tabs.includes('entries')" value="entries" class="pt-4">
                 <AppDataTable
                   :rows="entries"
                   :state-key="tableStateKeys.taskTimeEntries"
@@ -383,7 +377,6 @@ async function unlink(entry: TimeEntry) {
       </div>
     </div>
 
-    <TaskCompleteDialog ref="completeDialog" @done="show" />
     <AppModal
       ref="entryModal"
       :form="entryForm?.state"
