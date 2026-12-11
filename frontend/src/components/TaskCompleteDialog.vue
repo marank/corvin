@@ -79,7 +79,6 @@ defineExpose({ open })
     :title="t('tasks.completeTitle')"
     :confirm-label="t('tasks.complete')"
     :loading="saving"
-    size="sm"
     @confirm="save"
   >
     <div class="flex flex-col gap-4">

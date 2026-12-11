@@ -18,17 +18,16 @@ const indicator = ref<{ left: string; width: string } | null>(null)
 const sliding = ref(false)
 let slideTimer: ReturnType<typeof setTimeout> | undefined
 
-// Places the indicator over the selected option's content.
+// Places the indicator over the selected option's content. Measured in layout offsets: a
+// dialog scales while it opens, which would skew positions taken from the screen.
 function place() {
   const el = root.value?.$el
-  const content = el?.querySelector('.p-togglebutton-checked .p-togglebutton-content')
+  const content = el?.querySelector<HTMLElement>('.p-togglebutton-checked .p-togglebutton-content')
   if (!el || !content) return
-  const box = el.getBoundingClientRect()
-  const rect = content.getBoundingClientRect()
-  indicator.value = {
-    left: `${rect.left - box.left - el.clientLeft}px`,
-    width: `${rect.width}px`,
-  }
+  let left = 0
+  for (let node: HTMLElement | null = content; node && node !== el;)
+    [left, node] = [left + node.offsetLeft, node.offsetParent as HTMLElement | null]
+  indicator.value = { left: `${left}px`, width: `${content.offsetWidth}px` }
 }
 
 function slide() {
