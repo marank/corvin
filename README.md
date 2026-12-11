@@ -5,6 +5,12 @@ customers, projects and support contracts in one place, track your time while yo
 turn it into correct invoices — including German e-invoices — without a spreadsheet in
 between. It runs on your own server with Docker, in German and English.
 
+<p align="center">
+  <img src="docs/screenshots/dashboard.webp" alt="The dashboard: hours, open and overdue invoices, revenue, budget warnings and contract usage, with a timer running" width="74%">
+  &nbsp;
+  <img src="docs/screenshots/time-phone.webp" alt="Time tracking on a phone: the entries of the last days" width="22%">
+</p>
+
 ## Features
 
 ### Customers and projects
@@ -28,6 +34,8 @@ between. It runs on your own server with Docker, in German and English.
 - **Your own invoice layout** with the invoice designer and reusable text blocks.
 - **Recurring invoices** for support contracts are drafted automatically every day.
 - **GoBD archiving**: a finalized invoice's PDF and XML are stored once and never changed.
+
+![A partially paid invoice: amounts, lines and the archived PDF](docs/screenshots/invoice.webp)
 
 ### Overview
 
