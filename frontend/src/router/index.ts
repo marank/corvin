@@ -37,6 +37,11 @@ const router = createRouter({
           component: () => import('../views/projects/ProjectDetailView.vue'),
         },
         { path: 'tasks', name: 'tasks', component: () => import('../views/TasksView.vue') },
+        {
+          path: 'tasks/:id',
+          name: 'task-detail',
+          component: () => import('../views/TaskDetailView.vue'),
+        },
         { path: 'time', name: 'time', component: () => import('../views/TimeTrackingView.vue') },
         {
           path: 'visits',

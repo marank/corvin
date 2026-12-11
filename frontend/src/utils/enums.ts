@@ -85,6 +85,11 @@ export const taskStatusValues = allValues<Schemas['TaskStatusEnum']>()({
   in_progress: true,
   done: true,
 })
+export const taskBillingValues = allValues<Schemas['BillingEnum']>()({
+  none: true,
+  fixed: true,
+  entries: true,
+})
 export const timeRoundingDirectionValues = allValues<Schemas['TimeRoundingDirectionEnum']>()({
   nearest: true,
   backwards: true,

@@ -14,12 +14,20 @@ import AppMarkdownEditor from './ui/AppMarkdownEditor.vue'
 import CustomerSelect from './CustomerSelect.vue'
 import ProjectSelect from './ProjectSelect.vue'
 import VisitField from './VisitField.vue'
-import { contractsApi, timeTrackingApi, type SupportContract, type TimeEntry } from '../api'
+import TaskSelect from './TaskSelect.vue'
+import {
+  contractsApi,
+  timeTrackingApi,
+  type SupportContract,
+  type Task,
+  type TimeEntry,
+} from '../api'
 import { useNotify } from '../composables/useNotify'
 import { formatDuration, isoDate, parseDuration } from '../dateTimeInput'
 import { firstLine } from '../markdown'
 
-const props = defineProps<{ entry?: TimeEntry | null }>()
+// `task`: a new entry starts on this task (with its customer and project).
+const props = defineProps<{ entry?: TimeEntry | null; task?: Task | null }>()
 const emit = defineEmits<{ saved: [entry: TimeEntry] }>()
 const { t } = useI18n()
 const notify = useNotify()
@@ -30,9 +38,10 @@ interface BreakForm {
   end_datetime: string | null
 }
 
-const customerId = ref<string | null>(null)
+const customerId = ref<string | null>(props.task?.customer ?? null)
 const form = ref({
-  project: null as string | null,
+  project: props.task?.project ?? null,
+  task: props.task?.id ?? null,
   visit: null as string | null,
   contract: null as string | null,
   start_datetime: new Date().toISOString(),
@@ -114,6 +123,7 @@ watch(
     customerId.value = e.customer
     form.value = {
       project: e.project,
+      task: e.task,
       visit: e.visit,
       contract: e.contract,
       start_datetime: e.start_datetime,
@@ -157,6 +167,13 @@ const normalizedDurationText = computed(() => {
   return formatDuration(minutes)
 })
 
+// A task brings its customer and project where the entry has none yet.
+function onTask(task: Task | null) {
+  if (!task) return
+  customerId.value ??= task.customer
+  if (customerId.value === task.customer) form.value.project ??= task.project
+}
+
 const contractOptions = computed(() => [
   { id: null, name: `— ${t('common.no')} —` },
   ...contracts.value,
@@ -178,6 +195,7 @@ async function save() {
   try {
     const payload = {
       project: form.value.project,
+      task: form.value.task,
       visit: form.value.visit,
       contract: form.value.contract,
       customer: customerId.value,
@@ -215,6 +233,9 @@ defineExpose({ save, saving, state })
         /></AppFormField>
         <AppFormField field="project" :label="t('projects.project')">
           <ProjectSelect v-model="form.project" :customer-id="customerId" />
+        </AppFormField>
+        <AppFormField field="task" :label="t('tasks.task')">
+          <TaskSelect v-model="form.task" :customer-id="customerId" @select="onTask" />
         </AppFormField>
         <VisitField
           v-model="form.visit"

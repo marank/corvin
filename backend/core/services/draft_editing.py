@@ -25,6 +25,7 @@ from core.models import (
     InvoiceLineItem,
     OnSiteVisit,
     Project,
+    Task,
     TaxRule,
     TimeEntry,
 )
@@ -42,6 +43,7 @@ from .consolidation import (
     spec_entry_ids,
 )
 from .number_changes import validate_number_change
+from .task_billing import TaskLineSpec, task_description, task_lines
 from .tax import changed_tax
 from .travel import TravelLineSpec, travel_description, travel_lines
 
@@ -68,17 +70,22 @@ def _ids(entries: Iterable[TimeEntry]) -> frozenset[str]:
 
 
 class _DraftLines:
-    """A draft's lines by what they bill: entries (texts by their ids), trips (texts that
-    differ from the generated one, by line key) or nothing (own lines)."""
+    """A draft's lines by what they bill: entries (texts by their ids), tasks and trips
+    (texts that differ from the generated one, by line key) or nothing (own lines)."""
 
     def __init__(self, invoice: Invoice) -> None:
         self.texts: dict[frozenset[str], str] = {}
         self.entries: list[TimeEntry] = []
         self.trips: list[OnSiteVisit] = []
         self.trip_texts: dict[str, str] = {}
+        self.tasks: list[Task] = []
+        self.task_texts: dict[str, str] = {}
         self.own_lines: list[InvoiceLineItem] = []
         items = invoice.items.order_by("position").prefetch_related(
-            "time_entries__project", "travel_visits__customer", "travel_visits__owner"
+            "time_entries__project",
+            "travel_visits__customer",
+            "travel_visits__owner",
+            "billed_tasks",
         )
         for item in items:
             self._add(item)
@@ -86,6 +93,7 @@ class _DraftLines:
     def _add(self, item: InvoiceLineItem) -> None:
         item_entries = list(item.time_entries.all())
         item_trips = list(item.travel_visits.all())
+        item_tasks = list(item.billed_tasks.all())
         if item_entries:
             self.texts[_ids(item_entries)] = item.description
             self.entries += item_entries
@@ -93,6 +101,10 @@ class _DraftLines:
             self.trips += item_trips
             if item.description != travel_description(item_trips[0]):
                 self.trip_texts[f"travel:{item_trips[0].id}"] = item.description
+        elif item_tasks:
+            self.tasks += item_tasks
+            if item.description != task_description(item_tasks[0]):
+                self.task_texts[f"task:{item_tasks[0].id}"] = item.description
         else:
             self.own_lines.append(item)
 
@@ -121,6 +133,8 @@ def draft_state(invoice: Invoice) -> dict[str, Any]:
         },
         "trips": trips,
         "trip_texts": trip_texts,
+        "tasks": lines_.tasks,
+        "task_texts": lines_.task_texts,
         "own_lines": own_lines,
     }
 
@@ -139,6 +153,7 @@ def update_draft(
     entry_lines: list[EntryLineSpec] | None = None,
     extra_lines: list[Line] | None = None,
     travel: list[TravelLineSpec] | None = None,
+    tasks: list[TaskLineSpec] | None = None,
     vat_rate: Decimal | None = None,
     tax_rule: TaxRule | None = None,
     tax_rule_given: bool = False,
@@ -176,12 +191,14 @@ def update_draft(
         owner=owner, customer=customer, entries=entries, group_by=group_by, entry_lines=entry_lines
     )
     trips = travel_lines(owner=owner, customer=customer, specs=travel or [], invoice=invoice)
-    if not lines and not extra_lines and not trips:
+    billed_tasks = task_lines(owner=owner, customer=customer, specs=tasks or [], invoice=invoice)
+    if not lines and not extra_lines and not trips and not billed_tasks:
         raise ValidationError(_("Invoice has no line items."))
 
     # Contract-covered entries stay linked to their contract's invoice (they are on no line).
     invoice.time_entries.filter(invoice_item__isnull=False).update(invoice=None, invoice_item=None)
     invoice.travel_visits.update(invoice=None, invoice_item=None)
+    invoice.billed_tasks.update(invoice=None, invoice_item=None)
     invoice.items.all().delete()
 
     company: CompanySettings | None = getattr(owner, "company_settings", None)
@@ -200,5 +217,5 @@ def update_draft(
     invoice.save()
     if contacts is not None:
         invoice.contacts.set(contacts)
-    create_items(invoice, lines, extra_lines, trips)
+    create_items(invoice, lines, extra_lines, trips, billed_tasks)
     return invoice

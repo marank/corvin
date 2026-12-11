@@ -1,0 +1,202 @@
+"""Tasks: completing them and billing them.
+
+A completed task bills nothing, a fixed number of hours (one invoice line, at the hourly
+rate of the day it was completed) or its time entries (through the normal consolidation).
+With fixed hours the task's entries are not billed themselves.
+"""
+
+from datetime import date
+from decimal import Decimal
+from typing import Any, NotRequired, TypedDict
+
+from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.db.models import Exists, OuterRef, Q, QuerySet, Sum
+from django.db.models.functions import Coalesce
+from django.utils import timezone
+from django.utils.translation import gettext as _
+
+from core.models import Customer, Invoice, InvoiceLineItem, Project, Task, TimeEntry
+
+from .rates import resolve_rate
+
+
+class TaskLineSpec(TypedDict):
+    """A task the invoice bills, with the user's text (none: the generated one)."""
+
+    task_id: Any
+    description: NotRequired[str | None]
+
+
+# Entries a new invoice would still bill.
+_OPEN = Q(billable=True, contract__isnull=True, invoice__isnull=True, end_datetime__isnull=False)
+
+
+def with_figures(tasks: QuerySet[Task]) -> QuerySet[Task]:
+    """Tasks with what `logged_minutes` and `billing_status` need, in one query."""
+    entries = TimeEntry.objects.filter(task=OuterRef("pk"))
+    return tasks.annotate(
+        entry_minutes=Coalesce(
+            Sum(
+                "time_entries__duration_minutes", filter=Q(time_entries__end_datetime__isnull=False)
+            ),
+            0,
+        ),
+        has_open_entries=Exists(entries.filter(_OPEN)),
+        has_invoiced_entries=Exists(entries.filter(invoice__isnull=False)),
+    )
+
+
+def _figures(task: Task) -> Task:
+    if hasattr(task, "entry_minutes"):
+        return task
+    return with_figures(Task.objects.filter(pk=task.pk)).get()
+
+
+def logged_minutes(task: Task) -> int:
+    """The minutes of the task's finished time entries."""
+    return int(_figures(task).entry_minutes)  # type: ignore[attr-defined]
+
+
+def billing_status(task: Task) -> str:
+    """`open`: something is left to invoice; `invoiced`: all of it is on invoices;
+    `none`: the task bills nothing (yet)."""
+    if task.status != Task.Status.DONE or task.billing == Task.Billing.NONE:
+        return "none"
+    if task.billing == Task.Billing.FIXED:
+        return "invoiced" if task.invoice_id else "open"
+    figures = _figures(task)
+    if figures.has_open_entries:  # type: ignore[attr-defined]
+        return "open"
+    return "invoiced" if figures.has_invoiced_entries else "none"  # type: ignore[attr-defined]
+
+
+def _require_unbilled(task: Task) -> None:
+    if task.invoice is not None:
+        raise ValidationError(
+            _("The task is billed on invoice %(number)s.") % {"number": task.invoice.number}
+        )
+
+
+def _check_billing(task: Task, billing: str, fixed_hours: Decimal | None) -> None:
+    if billing == Task.Billing.FIXED:
+        if not fixed_hours or fixed_hours <= 0:
+            raise ValidationError({"fixed_hours": _("Enter the hours to bill.")})
+        if task.customer_id is None:
+            raise ValidationError({"billing": _("A billed task needs a customer.")})
+        if task.time_entries.filter(invoice__isnull=False).exists():
+            raise ValidationError({"billing": _("Time entries of the task are already invoiced.")})
+    elif billing == Task.Billing.ENTRIES and not task.time_entries.exists():
+        raise ValidationError({"billing": _("The task has no time entries.")})
+
+
+@transaction.atomic
+def complete(
+    task: Task,
+    *,
+    billing: str = Task.Billing.NONE,
+    fixed_hours: Decimal | None = None,
+    completed_on: date | None = None,
+) -> Task:
+    """Marks the task done and sets what it bills (also for a task already done, until an
+    invoice bills it)."""
+    _require_unbilled(task)
+    _check_billing(task, billing, fixed_hours)
+    task.status = Task.Status.DONE
+    task.billing = billing
+    task.fixed_hours = fixed_hours if billing == Task.Billing.FIXED else None
+    task.completed_on = completed_on or timezone.localdate()
+    task.save()
+    return task
+
+
+def follow_status(task: Task, status: str) -> None:
+    """Keeps the billing fields in step when the status is edited directly (not saved):
+    done without `complete` bills nothing, a reopened task forgets its billing."""
+    if status == task.status:
+        return
+    if status == Task.Status.DONE:
+        task.completed_on = timezone.localdate()
+    elif task.status == Task.Status.DONE:
+        _require_unbilled(task)
+        task.billing = Task.Billing.NONE
+        task.fixed_hours = None
+        task.completed_on = None
+
+
+def billable_tasks(
+    *,
+    owner: User,
+    customer: Customer,
+    project: Project | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    task_ids: list[Any] | None = None,
+    invoice: Invoice | None = None,
+) -> list[Task]:
+    """The customer's completed tasks with fixed hours no invoice bills yet. With `invoice`
+    (a draft being edited), the tasks it bills count as open too."""
+    open_ = Q(invoice__isnull=True)
+    if invoice is not None:
+        open_ |= Q(invoice=invoice)
+    qs = Task.objects.filter(
+        open_,
+        owner=owner,
+        customer=customer,
+        status=Task.Status.DONE,
+        billing=Task.Billing.FIXED,
+    )
+    if project:
+        qs = qs.filter(project=project)
+    if date_from:
+        qs = qs.filter(completed_on__gte=date_from)
+    if date_to:
+        qs = qs.filter(completed_on__lte=date_to)
+    if task_ids is not None:
+        qs = qs.filter(id__in=task_ids)
+    return list(qs.select_related("customer", "project").order_by("completed_on", "number", "id"))
+
+
+def task_description(task: Task) -> str:
+    return f"{task.number} {task.title}" if task.number else task.title
+
+
+def task_line(task: Task, description: str | None = None) -> dict[str, Any]:
+    """The invoice line for a task's fixed hours."""
+    customer = task.customer
+    if customer is None:
+        raise ValidationError(_("A billed task needs a customer."))
+    on_date = task.completed_on or timezone.localdate()
+    rate = resolve_rate(owner=task.owner, customer=customer, project=task.project, on_date=on_date)
+    if rate is None:
+        raise ValidationError(
+            _("No hourly rate found for %(customer)s on %(date)s.")
+            % {"customer": customer.name, "date": on_date.strftime("%d.%m.%Y")}
+        )
+    return {
+        "description": description or task_description(task),
+        "quantity": task.fixed_hours,
+        "unit": InvoiceLineItem.Unit.HOURS,
+        "unit_price": rate,
+    }
+
+
+def task_lines(
+    *, owner: User, customer: Customer, specs: list[TaskLineSpec], invoice: Invoice | None = None
+) -> list[tuple[Task, dict[str, Any]]]:
+    """The tasks the user put on the invoice, each once, with its line."""
+    ids = [str(spec["task_id"]) for spec in specs]
+    tasks = {
+        str(t.id): t
+        for t in billable_tasks(owner=owner, customer=customer, task_ids=ids, invoice=invoice)
+    }
+    if len(set(ids)) != len(ids) or any(i not in tasks for i in ids):
+        raise ValidationError(_("Some tasks are not open (any more)."))
+    return [
+        (
+            tasks[str(spec["task_id"])],
+            task_line(tasks[str(spec["task_id"])], spec.get("description")),
+        )
+        for spec in specs
+    ]

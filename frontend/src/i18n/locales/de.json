@@ -187,7 +187,18 @@
     "task": "Aufgabe",
     "markDone": "Als erledigt markieren",
     "reopen": "Wieder öffnen",
-    "edit": "Aufgabe bearbeiten"
+    "edit": "Aufgabe bearbeiten",
+    "complete": "Abschließen",
+    "completeTitle": "Aufgabe abschließen",
+    "billing": "Abrechnung",
+    "billings": { "none": "Keine", "fixed": "Feste Stunden", "entries": "Zeiteinträge" },
+    "fixedHours": "Stunden",
+    "completedOn": "Abgeschlossen am",
+    "logged": "Erfasst",
+    "billingStatus": { "open": "Abzurechnen", "invoiced": "Abgerechnet" },
+    "changeBilling": "Abrechnung ändern",
+    "billedOn": "Abgerechnet mit",
+    "unlink": "Lösen"
   },
   "time": {
     "title": "Zeiterfassung",

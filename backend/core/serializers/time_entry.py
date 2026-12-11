@@ -16,12 +16,16 @@ class TimeEntryBreakSerializer(serializers.ModelSerializer[TimeEntryBreak]):
 
 
 class TimeEntrySerializer(OwnedSerializer[TimeEntry]):
-    owner_fk_fields = ("customer", "project", "visit", "contract")
+    owner_fk_fields = ("customer", "project", "visit", "contract", "task")
 
     project_name = serializers.CharField(source="project.name", read_only=True, default=None)
     customer_name = serializers.CharField(source="customer.name", read_only=True, default=None)
     contract_name = serializers.CharField(source="contract.name", read_only=True, default=None)
     invoice_number = serializers.CharField(source="invoice.number", read_only=True, default=None)
+    task_number = serializers.CharField(source="task.number", read_only=True, default=None)
+    task_title = serializers.CharField(source="task.title", read_only=True, default=None)
+    # `fixed`: the task bills instead of the entry.
+    task_billing = serializers.CharField(source="task.billing", read_only=True, default=None)
     hours = serializers.FloatField(read_only=True)
     is_running = serializers.BooleanField(read_only=True)
     breaks = TimeEntryBreakSerializer(many=True, required=False)
@@ -42,6 +46,9 @@ class TimeEntrySerializer(OwnedSerializer[TimeEntry]):
             raise serializers.ValidationError(
                 {"visit": _("The visit belongs to another customer.")}
             )
+        task = attrs.get("task", getattr(self.instance, "task", None))
+        if task and customer and task.customer_id not in (None, customer.id):
+            raise serializers.ValidationError({"task": _("The task belongs to another customer.")})
         return attrs
 
     def create(self, validated_data: dict[str, Any]) -> TimeEntry:
@@ -94,6 +101,10 @@ class TimeEntrySerializer(OwnedSerializer[TimeEntry]):
             "visit",
             "contract",
             "contract_name",
+            "task",
+            "task_number",
+            "task_title",
+            "task_billing",
             "invoice_number",
             "start_datetime",
             "end_datetime",

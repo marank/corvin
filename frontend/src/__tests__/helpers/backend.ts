@@ -6,6 +6,7 @@ import { customer, project } from './fixtures'
 export function pickers(api: ApiMock) {
   api.get('/customers/', page([customer(), customer({ id: 'cus-2', name: 'Beta AG' })]))
   api.get('/projects/', page([project()]))
+  api.get('/tasks/', page([]))
   api.get('/settings/', {})
   return api
 }
@@ -41,6 +42,7 @@ export function noAttachments(api: ApiMock) {
     invoice: 3,
     visit: 4,
     contract: 5,
+    task: 6,
   })
   api.get('/attachments/', page([]))
   return api

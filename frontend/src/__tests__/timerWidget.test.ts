@@ -19,6 +19,7 @@ function backend(settings: Record<string, unknown>, running: RunningEntry | null
     ]),
   )
   api.get('/support-contracts/', page([]))
+  api.get('/tasks/', page([]))
   api.post('/time-tracking/stop/', timeEntry({ id: 'te-run', description: 'Support' }))
   return api
 }

@@ -82,6 +82,15 @@ export interface Task {
   due_date: string | null
   priority: string
   status: string
+  // Set by completing the task (read-only): what it bills, and as of which day.
+  billing: 'none' | 'fixed' | 'entries'
+  fixed_hours: number | null
+  completed_on: string | null
+  // The invoice that bills the fixed hours.
+  invoice: string | null
+  invoice_number: string | null
+  logged_minutes: number
+  billing_status: 'none' | 'open' | 'invoiced'
 }
 
 export interface Contact {
@@ -134,6 +143,11 @@ export interface TimeEntry {
   visit: string | null
   contract: string | null
   contract_name: string | null
+  task: string | null
+  task_number: string | null
+  task_title: string | null
+  // `fixed`: the task bills instead of the entry.
+  task_billing: string | null
   start_datetime: string
   end_datetime: string | null
   normalized_start_datetime: string | null
@@ -389,7 +403,14 @@ export const tasksApi = {
   list: (params = '') => api.get<Page<Task>>(`${base}/tasks/?${params}`),
   create: (d: Partial<Task>) => api.post<Task>(`${base}/tasks/`, d),
   update: (id: string, d: Partial<Task>) => api.put<Task>(`${base}/tasks/${id}/`, d),
+  get: (id: string) => api.get<Task>(`${base}/tasks/${id}/`),
   patch: (id: string, d: Partial<Task>) => api.patch<Task>(`${base}/tasks/${id}/`, d),
+  complete: (
+    id: string,
+    d: { billing: Task['billing']; fixed_hours?: number | null; completed_on?: string | null },
+  ) => api.post<Task>(`${base}/tasks/${id}/complete/`, d),
+  // Completed tasks with fixed hours no invoice bills yet.
+  billable: (params: string) => api.get<Task[]>(`${base}/tasks/billable/?${params}`),
   remove: (id: string) => api.delete(`${base}/tasks/${id}/`),
 }
 
@@ -500,6 +521,8 @@ export interface ConsolidateRequest {
   entry_lines?: { entry_ids: string[]; description: string }[]
   // Trips to on-site visits, one line each (description empty: generated).
   travel?: { visit_id: string; description?: string | null }[]
+  // Completed tasks with fixed hours, one line each.
+  tasks?: { task_id: string; description?: string | null }[]
   e_invoice_format?: string
   extra_lines?: Partial<LineItem>[]
   // Omitted: today, issue date + payment terms, the default tax rule, the assigned template.
@@ -528,6 +551,8 @@ export interface ConsolidatePreviewLine extends Pick<
   date_to?: string
   // Trip lines: the visit.
   visit_id?: string
+  // Task lines: the task.
+  task_id?: string
 }
 
 export interface ConsolidatePreview {
@@ -546,6 +571,8 @@ export interface InvoiceDraftState {
   texts: Record<string, string>
   trips: Visit[]
   trip_texts: Record<string, string>
+  tasks: Task[]
+  task_texts: Record<string, string>
   own_lines: Pick<LineItem, 'description' | 'quantity' | 'unit' | 'unit_price'>[]
 }
 

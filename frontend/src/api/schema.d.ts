@@ -1368,6 +1368,43 @@ export interface paths {
         patch: operations["tasks_partial_update"];
         trace?: never;
     };
+    "/api/v1/tasks/{id}/complete/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Marks the task done and sets what it bills: nothing, fixed hours or its time
+         *     entries.
+         */
+        post: operations["tasks_complete_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/billable/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The customer's completed tasks with fixed hours that no invoice bills yet. */
+        get: operations["tasks_billable_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tax-rules/": {
         parameters: {
             query?: never;
@@ -1792,6 +1829,20 @@ export interface components {
             bic?: string;
             is_active?: boolean;
         };
+        /**
+         * @description * `none` - Not billed
+         *     * `fixed` - Fixed hours
+         *     * `entries` - Time entries
+         * @enum {string}
+         */
+        BillingEnum: "none" | "fixed" | "entries";
+        /**
+         * @description * `none` - none
+         *     * `open` - open
+         *     * `invoiced` - invoiced
+         * @enum {string}
+         */
+        BillingStatusEnum: "none" | "open" | "invoiced";
         ChangePasswordRequest: {
             old_password: string;
             new_password: string;
@@ -1929,6 +1980,14 @@ export interface components {
             always_show_timer_widget?: boolean;
             open_stopped_time_entry?: components["schemas"]["OpenStoppedTimeEntryEnum"];
         };
+        CompleteTaskRequest: {
+            /** @default none */
+            billing: components["schemas"]["BillingEnum"];
+            /** Format: decimal */
+            fixed_hours?: string | null;
+            /** Format: date */
+            completed_on?: string | null;
+        };
         ConsolidatePreview: {
             lines: components["schemas"]["PreviewLine"][];
             entry_count: number;
@@ -1959,6 +2018,7 @@ export interface components {
             group_by: components["schemas"]["GroupByEnum"];
             entry_lines?: components["schemas"]["EntryLineRequest"][];
             travel?: components["schemas"]["TravelLineRequest"][];
+            tasks?: components["schemas"]["TaskLineRequest"][];
             /** Format: date */
             issue_date?: string | null;
             /** Format: date */
@@ -2173,6 +2233,10 @@ export interface components {
             };
             trips: components["schemas"]["OnSiteVisit"][];
             trip_texts: {
+                [key: string]: string;
+            };
+            tasks: components["schemas"]["Task"][];
+            task_texts: {
                 [key: string]: string;
             };
             own_lines: components["schemas"]["ManualLine"][];
@@ -3234,6 +3298,8 @@ export interface components {
              * @description Covered by this support contract's included hours (excluded from normal consolidation)
              */
             contract?: string | null;
+            /** Format: uuid */
+            task?: string | null;
             /** Format: date-time */
             start_datetime?: string;
             /** Format: date-time */
@@ -3320,6 +3386,8 @@ export interface components {
             date_to?: string;
             /** Format: uuid */
             visit_id?: string;
+            /** Format: uuid */
+            task_id?: string;
         };
         /**
          * @description * `low` - Low
@@ -3494,10 +3562,25 @@ export interface components {
             priority?: components["schemas"]["PriorityEnum"];
             status?: components["schemas"]["TaskStatusEnum"];
             position?: number;
+            readonly billing: components["schemas"]["BillingEnum"];
+            /** Format: decimal */
+            readonly fixed_hours: string | null;
+            /** Format: date */
+            readonly completed_on: string | null;
+            /** Format: uuid */
+            readonly invoice: string | null;
+            readonly invoice_number: string;
+            readonly logged_minutes: number;
+            readonly billing_status: components["schemas"]["BillingStatusEnum"];
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
+        };
+        TaskLineRequest: {
+            /** Format: uuid */
+            task_id: string;
+            description?: string | null;
         };
         /** @description A model with a `number` from a numbering scheme, which can be corrected by hand later. */
         TaskRequest: {
@@ -3594,6 +3677,11 @@ export interface components {
              */
             contract?: string | null;
             readonly contract_name: string;
+            /** Format: uuid */
+            task?: string | null;
+            readonly task_number: string;
+            readonly task_title: string;
+            readonly task_billing: string;
             readonly invoice_number: string;
             /** Format: date-time */
             start_datetime: string;
@@ -3647,6 +3735,8 @@ export interface components {
              * @description Covered by this support contract's included hours (excluded from normal consolidation)
              */
             contract?: string | null;
+            /** Format: uuid */
+            task?: string | null;
             /** Format: date-time */
             start_datetime: string;
             /** Format: date-time */
@@ -7371,6 +7461,12 @@ export interface operations {
     tasks_list: {
         parameters: {
             query?: {
+                /**
+                 * @description * `none` - Not billed
+                 *     * `fixed` - Fixed hours
+                 *     * `entries` - Time entries
+                 */
+                billing?: "entries" | "fixed" | "none";
                 customer?: string;
                 /** @description Feld, das zum Sortieren der Ergebnisse verwendet werden soll. */
                 ordering?: string;
@@ -7531,6 +7627,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Task"];
+                };
+            };
+        };
+    };
+    tasks_complete_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Ein UUID-String, der task identifiziert. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CompleteTaskRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CompleteTaskRequest"];
+                "multipart/form-data": components["schemas"]["CompleteTaskRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+        };
+    };
+    tasks_billable_list: {
+        parameters: {
+            query: {
+                customer: string;
+                date_from?: string;
+                date_to?: string;
+                /** @description A draft being edited */
+                invoice?: string;
+                project?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"][];
                 };
             };
         };
@@ -7864,6 +8014,8 @@ export interface operations {
                 start_datetime__date__lte?: string;
                 start_datetime__gte?: string;
                 start_datetime__lte?: string;
+                task?: string;
+                task__isnull?: boolean;
                 visit?: string;
                 visit__isnull?: boolean;
             };

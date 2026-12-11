@@ -1,7 +1,5 @@
 from types import SimpleNamespace
-from typing import Any
 
-from django.contrib.auth.models import User
 from django.utils.translation import gettext as _
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -13,13 +11,12 @@ from rest_framework.response import Response
 from rest_framework.serializers import BaseSerializer
 
 from core.models import Customer, Invoice, OnSiteVisit, Project, TravelRate
-from core.models.base import OwnedModel
 from core.request_helpers import request_user
 from core.serializers import OnSiteVisitSerializer
 from core.services.numbering import next_number
 from core.services.travel import billable_visits, resolve_travel_rate, travel_included
 
-from .base import OwnedViewSet
+from .base import OwnedViewSet, owned_param
 
 
 class _TravelTermsQuerySerializer(serializers.Serializer[object]):
@@ -87,16 +84,16 @@ class OnSiteVisitViewSet(OwnedViewSet[OnSiteVisit]):
         p = params.validated_data
         owner = request_user(request)
 
-        customer = _owned(Customer, owner, p, "customer")
+        customer = owned_param(Customer, owner, p, "customer")
         if customer is None:
             raise ValidationError({"customer": _("Invalid customer.")})
         visits = billable_visits(
             owner=owner,
             customer=customer,
-            project=_owned(Project, owner, p, "project"),
+            project=owned_param(Project, owner, p, "project"),
             date_from=p.get("date_from"),
             date_to=p.get("date_to"),
-            invoice=_owned(Invoice, owner, p, "invoice"),
+            invoice=owned_param(Invoice, owner, p, "invoice"),
         )
         return Response(OnSiteVisitSerializer(visits, many=True, context={"request": request}).data)
 
@@ -116,10 +113,10 @@ class OnSiteVisitViewSet(OwnedViewSet[OnSiteVisit]):
         params.is_valid(raise_exception=True)
         p = params.validated_data
         owner = request_user(request)
-        customer = _owned(Customer, owner, p, "customer")
+        customer = owned_param(Customer, owner, p, "customer")
         if customer is None:
             raise ValidationError({"customer": _("Invalid customer.")})
-        project = _owned(Project, owner, p, "project")
+        project = owned_param(Project, owner, p, "project")
         scope = {"owner": owner, "customer": customer, "project": project, "on_date": p["date"]}
         terms = {
             "rate": resolve_travel_rate(**scope),
@@ -127,17 +124,6 @@ class OnSiteVisitViewSet(OwnedViewSet[OnSiteVisit]):
             "customer_distance_km": customer.travel_distance_km,
         }
         return Response(_TravelTermsSerializer(terms).data)
-
-
-def _owned[M: OwnedModel](
-    model: type[M], owner: User, params: dict[str, Any], key: str
-) -> M | None:
-    if not params.get(key):
-        return None
-    found = model._default_manager.filter(owner=owner, pk=params[key]).first()
-    if found is None:
-        raise ValidationError({key: _("Invalid object.")})
-    return found
 
 
 class _BillableTravelSerializer(serializers.Serializer[object]):

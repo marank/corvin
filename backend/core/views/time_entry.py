@@ -24,7 +24,7 @@ class StartTimerSerializer(serializers.Serializer[Any]):
 
 class TimeEntryViewSet(OwnedViewSet[TimeEntry]):
     queryset = TimeEntry.objects.select_related(
-        "customer", "project", "contract", "invoice"
+        "customer", "project", "contract", "invoice", "task"
     ).prefetch_related("breaks")
     serializer_class = TimeEntrySerializer
     filterset_fields = {
@@ -37,6 +37,7 @@ class TimeEntryViewSet(OwnedViewSet[TimeEntry]):
         "start_datetime": ["gte", "lte", "exact", "date__gte", "date__lte"],
         "end_datetime": ["isnull"],
         "visit": ["exact", "isnull"],
+        "task": ["exact", "isnull"],
     }
     search_fields = ["description", "report", "project__name", "customer__name"]
     ordering_fields = [

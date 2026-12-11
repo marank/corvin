@@ -15,6 +15,7 @@ const severityMap: Record<string, string> = {
   on_hold: 'warn',
   done: 'secondary',
   open: 'info',
+  invoiced: 'success',
   in_progress: 'warn',
   low: 'secondary',
   medium: 'info',

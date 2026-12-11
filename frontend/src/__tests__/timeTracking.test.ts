@@ -13,7 +13,15 @@ import {
   type,
   typeOnly,
 } from './helpers/dom'
-import { contract, customer, project, runningEntry, timeEntry, visit } from './helpers/fixtures'
+import {
+  contract,
+  customer,
+  project,
+  runningEntry,
+  task,
+  timeEntry,
+  visit,
+} from './helpers/fixtures'
 import { render, t } from './helpers/render'
 
 const entries = [
@@ -58,6 +66,7 @@ function backend(
   api.get('/customers/', page([customer(), customer({ id: 'cus-2', name: 'Beta AG' })]))
   api.get('/customers/cus-1/', customer())
   api.get('/projects/', page([project()]))
+  api.get('/tasks/', page([]))
   api.get('/support-contracts/', page([]))
   return api
 }
@@ -194,6 +203,28 @@ describe('TimeTrackingView', () => {
       return { api, modal: dialog(t('time.new')) }
     }
 
+    it('books the entry on a task, which brings its customer and project', async () => {
+      const { api, modal } = await newEntry()
+      api.get(
+        '/tasks/',
+        page([
+          task({ id: 't1', project: 'prj-1' }),
+          task({ id: 't2', number: 'A-002', title: 'Alt', status: 'done' }),
+        ]),
+      )
+      // The customer's open tasks are offered; finished ones are not.
+      await choose(modal.field(t('projects.customer')), 'Acme GmbH')
+      await choose(modal.field(t('tasks.task')), 'A-001 Backup prüfen')
+      expect(modal.field(t('tasks.task')).textContent).not.toContain('Alt')
+      await type(modal.input(t('time.duration')), '1')
+      await click(modal.button(t('common.save')))
+      expect(api.lastBody('POST', '/time-tracking/')).toMatchObject({
+        customer: 'cus-1',
+        project: 'prj-1',
+        task: 't1',
+      })
+    })
+
     it('starts now and ends after the typed duration', async () => {
       const { api, modal } = await newEntry()
       expect(modal.input(t('time.start')).value).toBe('23.11.2026 09:15')
@@ -207,6 +238,7 @@ describe('TimeTrackingView', () => {
       expect(api.lastBody('POST', '/time-tracking/')).toEqual({
         customer: 'cus-1',
         project: null,
+        task: null,
         visit: null,
         contract: null,
         start_datetime: new Date(2026, 10, 23, 9, 15).toISOString(),

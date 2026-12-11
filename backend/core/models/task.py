@@ -22,6 +22,11 @@ class Task(OwnedModel):
         MEDIUM = "medium", "Medium"
         HIGH = "high", "High"
 
+    class Billing(models.TextChoices):
+        NONE = "none", "Not billed"
+        FIXED = "fixed", "Fixed hours"
+        ENTRIES = "entries", "Time entries"
+
     customer = models.ForeignKey(
         Customer,
         on_delete=models.CASCADE,
@@ -49,6 +54,25 @@ class Task(OwnedModel):
     priority = models.CharField(max_length=10, choices=Priority.choices, default=Priority.MEDIUM)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.OPEN)
     position = models.PositiveIntegerField(default=0)
+    # Set when the task is completed (services.tasks): what it bills and as of which day.
+    billing = models.CharField(max_length=10, choices=Billing.choices, default=Billing.NONE)
+    fixed_hours = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)
+    completed_on = models.DateField(null=True, blank=True)
+    # The invoice line that bills the fixed hours; released when the line leaves a draft.
+    invoice = models.ForeignKey(
+        "core.Invoice",
+        on_delete=models.SET_NULL,
+        related_name="billed_tasks",
+        null=True,
+        blank=True,
+    )
+    invoice_item = models.ForeignKey(
+        "core.InvoiceLineItem",
+        on_delete=models.SET_NULL,
+        related_name="billed_tasks",
+        null=True,
+        blank=True,
+    )
 
     class Meta:
         ordering = ["position", "due_date", "title"]

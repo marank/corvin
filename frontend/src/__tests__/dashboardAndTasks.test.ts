@@ -5,7 +5,16 @@ import TasksView from '../views/TasksView.vue'
 import type { Task } from '../api'
 import { mockApi, page, reply } from './helpers/api'
 import { pickers } from './helpers/backend'
-import { answerConfirm, choose, click, dialog, screen, toasts, type } from './helpers/dom'
+import {
+  answerConfirm,
+  choose,
+  click,
+  dialog,
+  isDialogOpen,
+  screen,
+  toasts,
+  type,
+} from './helpers/dom'
 import { task } from './helpers/fixtures'
 import { render, t } from './helpers/render'
 
@@ -162,13 +171,57 @@ describe('TasksView', () => {
     expect(screen.row('Backup prüfen').textContent).toContain(t('tasks.priorities.high'))
   })
 
-  it('ticks a task off right away', async () => {
+  it('asks what a finished task bills', async () => {
     const api = backend(tasks)
-    api.patch('/tasks/t1/', (call) => call.body)
+    api.post('/tasks/t1/complete/', (call) =>
+      task({
+        ...tasks[0],
+        status: 'done',
+        ...(call.body as Partial<Task>),
+        billing_status: 'open',
+      }),
+    )
     await render(TasksView, { path: '/tasks' })
     await click(screen.row('Backup prüfen').querySelector(`[aria-label="${t('tasks.markDone')}"]`)!)
-    expect(api.lastBody('PATCH', '/tasks/t1/')).toEqual({ status: 'done' })
+    const modal = dialog(t('tasks.completeTitle'))
+    // A customer's task without entries: fixed hours.
+    expect(modal.hasButton(t('tasks.billings.entries'))).toBe(false)
+    await type(modal.input(t('tasks.fixedHours')), '3')
+    await click(modal.button(t('tasks.complete')))
+    expect(api.lastBody('POST', '/tasks/t1/complete/')).toEqual({
+      billing: 'fixed',
+      fixed_hours: 3,
+      completed_on: '2026-11-23',
+    })
     expect(screen.row('Backup prüfen').textContent).toContain(t('tasks.status.done'))
+    expect(screen.row('Backup prüfen').textContent).toContain(t('tasks.billingStatus.open'))
+  })
+
+  it('offers the time entries of a task and ticks off one without a customer right away', async () => {
+    const api = backend([
+      task({ id: 't1', title: 'Backup prüfen', logged_minutes: 90 }),
+      task({ id: 't4', title: 'Ablage', customer: null, customer_name: null }),
+    ])
+    api.post(/^\/tasks\/t\d\/complete\/$/, (call) =>
+      task({
+        id: call.path.split('/')[2]!,
+        title: 'Erledigt',
+        status: 'done',
+        ...(call.body as Partial<Task>),
+      }),
+    )
+    await render(TasksView, { path: '/tasks' })
+    await click(screen.row('Backup prüfen').querySelector(`[aria-label="${t('tasks.markDone')}"]`)!)
+    const modal = dialog(t('tasks.completeTitle'))
+    expect(modal.text()).toContain(`${t('tasks.logged')}: 1:30 h`)
+    await click(modal.button(t('tasks.complete')))
+    expect(api.lastBody('POST', '/tasks/t1/complete/')).toMatchObject({
+      billing: 'entries',
+      fixed_hours: null,
+    })
+
+    await click(screen.row('Ablage').querySelector(`[aria-label="${t('tasks.markDone')}"]`)!)
+    expect(api.lastBody('POST', '/tasks/t4/complete/')).toEqual({ billing: 'none' })
   })
 
   it('puts the task back when ticking it off fails', async () => {
@@ -202,27 +255,11 @@ describe('TasksView', () => {
     })
   })
 
-  it('edits a task', async () => {
-    const api = backend(tasks)
-    api.put('/tasks/t3/', (call) => call.body)
-    await render(TasksView, { path: '/tasks' })
+  it('opens a task on its own page', async () => {
+    backend(tasks)
+    const { router } = await render(TasksView, { path: '/tasks' })
     await click(screen.row('Server tauschen'))
-    const modal = dialog(`${t('tasks.edit')} · A-003`)
-    await choose(modal.field(t('common.status')), t('tasks.status.in_progress'))
-    // The description is Markdown, on its own tab.
-    await click(modal.button(t('time.description')))
-    await type(
-      modal.root.querySelector<HTMLTextAreaElement>(
-        `textarea[aria-label="${t('time.description')}"]`,
-      )!,
-      '- alten Server abbauen',
-    )
-    await click(modal.button(t('common.save')))
-    expect(api.lastBody('PUT', '/tasks/t3/')).toMatchObject({
-      id: 't3',
-      status: 'in_progress',
-      description: '- alten Server abbauen',
-    })
+    expect(router.currentRoute.value.path).toBe('/tasks/t3')
   })
 
   it('filters by priority', async () => {
@@ -248,11 +285,10 @@ describe('TasksView', () => {
   })
 
   it('ticks tasks off on a phone, too', async () => {
-    const api = backend(tasks)
-    api.patch('/tasks/t3/', (call) => call.body)
+    backend(tasks)
     await render(TasksView, { path: '/tasks', viewport: 'mobile' })
     const buttons = screen.buttons(t('tasks.markDone'))
     await click(buttons[1]!)
-    expect(api.lastBody('PATCH', '/tasks/t3/')).toEqual({ status: 'done' })
+    expect(isDialogOpen(t('tasks.completeTitle'))).toBe(true)
   })
 })

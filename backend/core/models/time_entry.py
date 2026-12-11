@@ -44,6 +44,14 @@ class TimeEntry(OwnedModel):
         help_text="Covered by this support contract's included hours "
         "(excluded from normal consolidation)",
     )
+    # With fixed hours on the task, the task bills instead of its entries.
+    task = models.ForeignKey(
+        "core.Task",
+        on_delete=models.SET_NULL,
+        related_name="time_entries",
+        null=True,
+        blank=True,
+    )
     start_datetime = models.DateTimeField()
     end_datetime = models.DateTimeField(null=True, blank=True)  # null = running timer
     normalized_start_datetime = models.DateTimeField(null=True, blank=True)
@@ -90,6 +98,8 @@ class TimeEntry(OwnedModel):
                 self._check_contract(self.contract)
             if self.visit and self.visit.customer_id != self.customer_id:
                 raise ValidationError(_("Visit does not belong to the entry's customer."))
+            if self.task and self.task.customer_id not in (None, self.customer_id):
+                raise ValidationError({"task": _("Task does not belong to the entry's customer.")})
 
     def _check_contract(self, contract: SupportContract) -> None:
         if contract.customer_id != self.customer_id:

@@ -2,6 +2,7 @@
 import AppEnumSelect from '../components/ui/AppEnumSelect.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import Column from 'primevue/column'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
@@ -13,7 +14,6 @@ import AppPriority from '../components/ui/AppPriority.vue'
 import AppModal from '../components/ui/AppModal.vue'
 import AppFormTabs from '../components/ui/AppFormTabs.vue'
 import AppMarkdownEditor from '../components/ui/AppMarkdownEditor.vue'
-import NumberField from '../components/NumberField.vue'
 import AppFormField from '../components/ui/AppFormField.vue'
 import AppFilterBar, { type ActiveFilter } from '../components/ui/AppFilterBar.vue'
 import { useQueryFilters } from '../composables/useQueryFilters'
@@ -21,6 +21,7 @@ import AppDateInput from '../components/ui/AppDateInput.vue'
 import AppDateTimeDisplay from '../components/ui/AppDateTimeDisplay.vue'
 import CustomerSelect from '../components/CustomerSelect.vue'
 import ProjectSelect from '../components/ProjectSelect.vue'
+import TaskCompleteDialog from '../components/TaskCompleteDialog.vue'
 import { tasksApi, type Task } from '../api'
 import { useNotify } from '../composables/useNotify'
 import { useConfirmDelete } from '../composables/useConfirmDelete'
@@ -29,6 +30,7 @@ import { tableStateKeys } from '../tableStateKeys'
 import { priorityValues as priorities, taskStatusValues as statuses } from '../utils/enums'
 
 const { t } = useI18n()
+const router = useRouter()
 const today = new Date().toLocaleDateString('sv') // YYYY-MM-DD in local time
 const isOverdue = (task: { due_date: string | null; status: string }) =>
   !!task.due_date && task.due_date < today && task.status !== 'done'
@@ -36,7 +38,7 @@ const notify = useNotify()
 const confirmDelete = useConfirmDelete()
 const rows = ref<Task[]>([])
 const modal = ref<InstanceType<typeof AppModal>>()
-const editing = ref<Task | null>(null)
+const completeDialog = ref<InstanceType<typeof TaskCompleteDialog>>()
 const form = ref<Partial<Task>>({ priority: 'medium', status: 'open' })
 const preset = useQueryFilters()
 const filters = ref({
@@ -85,16 +87,14 @@ async function load() {
   if (results) rows.value = results
 }
 
-function openEdit(task?: Task) {
-  editing.value = task ?? null
-  form.value = task ? { ...task } : { priority: 'medium', status: 'open' }
+function openNew() {
+  form.value = { priority: 'medium', status: 'open' }
   modal.value?.open()
 }
 
 async function save() {
   try {
-    if (editing.value) await tasksApi.update(editing.value.id, form.value)
-    else await tasksApi.create(form.value)
+    await tasksApi.create(form.value)
     modal.value?.close()
     notify.ok(t('common.saved'))
     void load()
@@ -103,14 +103,23 @@ async function save() {
   }
 }
 
+function replace(saved: Task) {
+  rows.value = rows.value.map((row) => (row.id === saved.id ? saved : row))
+}
+
+// Done: reopened. Open: completed, asking what it bills where there is something to bill.
 async function toggleDone(task: Task) {
-  // Update locally first so the checkbox follows the bound status, and revert on failure.
-  const previous = task.status
-  task.status = previous === 'done' ? 'open' : 'done'
+  if (task.status !== 'done' && (task.customer || task.logged_minutes)) {
+    completeDialog.value?.open(task)
+    return
+  }
   try {
-    await tasksApi.patch(task.id, { status: task.status })
+    replace(
+      task.status === 'done'
+        ? await tasksApi.patch(task.id, { status: 'open' })
+        : await tasksApi.complete(task.id, { billing: 'none' }),
+    )
   } catch (e) {
-    task.status = previous
     notify.error(e)
   }
 }
@@ -120,7 +129,7 @@ async function toggleDone(task: Task) {
   <div>
     <AppPageHeader :title="t('tasks.title')">
       <template #actions>
-        <Button :label="t('tasks.new')" icon="iconify lucide--plus" @click="openEdit()" />
+        <Button :label="t('tasks.new')" icon="iconify lucide--plus" @click="openNew" />
       </template>
     </AppPageHeader>
 
@@ -138,7 +147,7 @@ async function toggleDone(task: Task) {
       @state-restore="pagination.onRestore"
       @page="pagination.onPage"
       @sort="pagination.onSort"
-      @row-click="openEdit"
+      @row-click="(task: Task) => router.push(`/tasks/${task.id}`)"
     >
       <template #toolbar>
         <AppFilterBar
@@ -248,6 +257,19 @@ async function toggleDone(task: Task) {
           ><AppStatusTag :status="data.status" :label="t(`tasks.status.${data.status}`)"
         /></template>
       </Column>
+      <Column
+        field="billing_status"
+        :header="t('tasks.billing')"
+        header-style="width: 8.5rem"
+        :sortable="false"
+      >
+        <template #body="{ data }"
+          ><AppStatusTag
+            v-if="data.billing_status !== 'none'"
+            :status="data.billing_status"
+            :label="t(`tasks.billingStatus.${data.billing_status}`)"
+        /></template>
+      </Column>
       <Column :reorderable-column="false">
         <template #body="{ data }"
           ><AppIconButton
@@ -281,17 +303,10 @@ async function toggleDone(task: Task) {
       </template>
     </AppDataTable>
 
-    <AppModal
-      ref="modal"
-      :form="form"
-      :title="editing ? `${t('tasks.edit')} · ${editing.number}` : t('tasks.new')"
-      size="lg"
-      @confirm="save"
-    >
+    <AppModal ref="modal" :form="form" :title="t('tasks.new')" size="lg" @confirm="save">
       <AppFormTabs :report-label="t('time.description')" dialog>
         <template #details>
           <div class="flex flex-col gap-4">
-            <NumberField v-if="editing" v-model="form.number" />
             <AppFormField field="title" :label="t('tasks.task')" required
               ><InputText v-model="form.title" class="w-full"
             /></AppFormField>
@@ -335,5 +350,6 @@ async function toggleDone(task: Task) {
         </template>
       </AppFormTabs>
     </AppModal>
+    <TaskCompleteDialog ref="completeDialog" @done="replace" />
   </div>
 </template>

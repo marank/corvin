@@ -24,6 +24,7 @@ from core.models import (
     InvoiceLineItem,
     OnSiteVisit,
     Project,
+    Task,
     TaxRule,
     TimeEntry,
 )
@@ -31,6 +32,7 @@ from core.models import (
 from .dates import format_date
 from .numbering import next_number
 from .rates import resolve_rate, round_up_minutes, rounding_increment
+from .task_billing import TaskLineSpec, task_description, task_lines
 from .tax import default_tax_rule, tax_fields
 from .travel import TravelLineSpec, travel_description, travel_lines
 
@@ -148,6 +150,8 @@ def billable_entries(
         contract__isnull=True,  # contract-covered entries bill via the contract
         end_datetime__isnull=False,  # running timers excluded
     ).select_related("customer", "project")
+    # A task with fixed hours bills instead of its entries.
+    qs = qs.exclude(task__billing=Task.Billing.FIXED)
     if project:
         qs = qs.filter(project=project)
     if date_from:
@@ -297,6 +301,7 @@ def preview(
     entry_lines: list[EntryLineSpec] | None = None,
     extra_lines: list[Line] | None = None,
     travel: list[TravelLineSpec] | None = None,
+    tasks: list[TaskLineSpec] | None = None,
     vat_rate: Decimal | None = None,
     tax_rule: TaxRule | None = None,
     invoice: Invoice | None = None,
@@ -326,6 +331,21 @@ def preview(
             "default_description": item.get("default_description", item["line"]["description"]),
         }
         for item in built
+    ]
+    lines += [
+        {
+            **line,
+            "key": f"task:{task.id}",
+            "default_description": task_description(task),
+            "entry_ids": [],
+            "task_id": task.id,
+            "project_name": task.project.name if task.project else None,
+            "date_from": task.completed_on,
+            "date_to": task.completed_on,
+        }
+        for task, line in task_lines(
+            owner=owner, customer=customer, specs=tasks or [], invoice=invoice
+        )
     ]
     lines += [
         {
@@ -377,6 +397,7 @@ def consolidate(
     e_invoice_format: str | None = None,
     extra_lines: list[Line] | None = None,
     travel: list[TravelLineSpec] | None = None,
+    tasks: list[TaskLineSpec] | None = None,
     issue_date: date | None = None,
     due_date: date | None = None,
     notes: str = "",
@@ -391,7 +412,8 @@ def consolidate(
     )
     entries = list(qs)
     trips = travel_lines(owner=owner, customer=customer, specs=travel or [])
-    if not entries and not extra_lines and not trips:
+    billed_tasks = task_lines(owner=owner, customer=customer, specs=tasks or [])
+    if not entries and not extra_lines and not trips and not billed_tasks:
         raise ValidationError(_("No billable, uninvoiced time entries found."))
     lines = make_entry_lines(
         owner=owner, customer=customer, entries=entries, group_by=group_by, entry_lines=entry_lines
@@ -432,7 +454,7 @@ def consolidate(
         contacts if contacts is not None else customer.contacts.filter(is_invoice_contact=True)
     )
 
-    create_items(invoice, lines, extra_lines, trips)
+    create_items(invoice, lines, extra_lines, trips, billed_tasks)
     return invoice
 
 
@@ -441,9 +463,10 @@ def create_items(
     lines: list[EntryLine],
     extra_lines: list[Line] | None,
     trips: list[tuple[OnSiteVisit, dict[str, Any]]] | None = None,
+    tasks: list[tuple[Task, dict[str, Any]]] | None = None,
 ) -> None:
-    """Saves the lines in order (entries, trips, own lines), links what they bill and totals
-    up."""
+    """Saves the lines in order (entries, tasks, trips, own lines), links what they bill and
+    totals up."""
     position = 0
     for built in lines:
         position += 1
@@ -452,6 +475,15 @@ def create_items(
         )
         item.time_entries.add(*built["entries"])
         invoice.time_entries.add(*built["entries"])
+
+    for task, task_line in tasks or []:
+        position += 1
+        item = InvoiceLineItem.objects.create(
+            owner=invoice.owner, invoice=invoice, position=position, **task_line
+        )
+        task.invoice = invoice
+        task.invoice_item = item
+        task.save(update_fields=["invoice", "invoice_item", "updated_at"])
 
     for visit, trip_line in trips or []:
         position += 1

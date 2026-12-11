@@ -21,6 +21,7 @@ import {
   invoice,
   project,
   smallBusiness,
+  task,
   taxRule,
   template,
   timeEntry,
@@ -80,6 +81,20 @@ function previewOf(call: ApiCall) {
       unit_price: 0.5,
       total: 23,
     })
+  for (const billed of body.tasks ?? [])
+    lines.push({
+      key: `task:${billed.task_id}`,
+      entry_ids: [],
+      task_id: billed.task_id,
+      description: billed.description ?? 'A-001 Backup prüfen',
+      default_description: 'A-001 Backup prüfen',
+      date_from: '2026-11-20',
+      date_to: '2026-11-20',
+      quantity: 3,
+      unit: 'hours',
+      unit_price: 100,
+      total: 300,
+    })
   for (const own of body.extra_lines ?? [])
     lines.push({
       key: null,
@@ -104,6 +119,7 @@ function previewOf(call: ApiCall) {
 function backend() {
   const api = mockApi()
   api.get('/visits/billable-travel/', [])
+  api.get('/tasks/billable/', [])
   api.get('/customers/', page([customer(), customer({ id: 'cus-2', name: 'Beta AG' })]))
   api.get('/customers/cus-1/', customer({ e_invoice_format: 'zugferd' }))
   api.get('/customers/cus-2/', customer({ id: 'cus-2', name: 'Beta AG', payment_terms_days: 30 }))
@@ -241,6 +257,39 @@ describe('InvoiceCreateView', () => {
     expect(lastPreview(api).travel).toEqual([])
   })
 
+  it('bills completed tasks with fixed hours as lines of their own', async () => {
+    const api = backend()
+    api.get('/tasks/billable/', [
+      task({ status: 'done', billing: 'fixed', fixed_hours: 3, completed_on: '2026-11-20' }),
+    ])
+    api.get(
+      '/time-tracking/',
+      page([timeEntry({ id: 'te-9', description: 'Covered', task_billing: 'fixed' })]),
+    )
+    await open()
+    await click(screen.button(t('invoices.fetchPositions')))
+    const modal = dialog(t('invoices.fetchPositions'))
+    expect(api.requests('GET', '/tasks/billable/').at(-1)!.query.get('customer')).toBe('cus-1')
+    expect(modal.row('Backup prüfen').textContent).toContain('3:00 h')
+    // The task bills instead of its entries.
+    expect(modal.text()).not.toContain('Covered')
+    // Unticked and ticked again.
+    await click(modal.row('Backup prüfen'))
+    await click(modal.row('Backup prüfen'))
+    await click(modal.button(t('invoices.takeOver')))
+    await waitForPreview()
+    expect(lastPreview(api).tasks).toEqual([{ task_id: 'task-1', description: null }])
+
+    await type(lineText('A-001 Backup prüfen'), 'Backup')
+    await waitForPreview()
+    expect(lastPreview(api).tasks).toEqual([{ task_id: 'task-1', description: 'Backup' }])
+
+    const row = lineText('Backup').closest('tr')!
+    await click(row.querySelector(`[aria-label="${t('common.delete')}"]`)!)
+    await waitForPreview()
+    expect(() => lineText('Backup')).toThrow()
+  })
+
   it('creates the draft with the texts as edited and the general fields', async () => {
     const api = backend()
     api.post('/invoices/consolidate/', invoice({ id: 'inv-9' }))
@@ -257,6 +306,7 @@ describe('InvoiceCreateView', () => {
       e_invoice_format: 'zugferd',
       entry_ids: ['te-1', 'te-2'],
       travel: [],
+      tasks: [],
       group_by: 'day',
       tax_rule_id: 'tax-1',
       vat_rate: 19,
@@ -457,6 +507,8 @@ describe('InvoiceCreateView', () => {
         texts: { 'entry:te-1': 'Edited' },
         trips: [],
         trip_texts: {},
+        tasks: [],
+        task_texts: {},
         own_lines: [{ description: 'Travel', quantity: '1.00', unit: 'flat', unit_price: '30.00' }],
       })
       api.post('/invoices/inv-1/draft_preview/', previewOf)

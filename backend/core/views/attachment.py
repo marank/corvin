@@ -16,6 +16,7 @@ ATTACHABLE_MODELS = [
     "onsitevisit",
     "invoice",
     "supportcontract",
+    "task",
 ]
 
 

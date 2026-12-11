@@ -1,6 +1,7 @@
 import mimetypes
 from typing import Any
 
+from django.contrib.auth.models import User
 from django.db import transaction
 from django.db.models import ProtectedError, QuerySet
 from django.db.models.fields.files import FieldFile
@@ -35,6 +36,18 @@ class OwnedViewSet[M: OwnedModel](viewsets.ModelViewSet[M]):
             super().perform_destroy(instance)
         except ProtectedError as e:
             raise ValidationError(self.protected_message) from e
+
+
+def owned_param[M: OwnedModel](
+    model: type[M], owner: User, params: dict[str, Any], key: str
+) -> M | None:
+    """The owner's object a query parameter names (none: no object)."""
+    if not params.get(key):
+        return None
+    found = model._default_manager.filter(owner=owner, pk=params[key]).first()
+    if found is None:
+        raise ValidationError({key: _("Invalid object.")})
+    return found
 
 
 # Served inline (viewable in the browser); everything else is forced to download

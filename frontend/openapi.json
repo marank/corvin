@@ -6833,6 +6833,19 @@
                 "parameters": [
                     {
                         "in": "query",
+                        "name": "billing",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "entries",
+                                "fixed",
+                                "none"
+                            ]
+                        },
+                        "description": "* `none` - Not billed\n* `fixed` - Fixed hours\n* `entries` - Time entries"
+                    },
+                    {
+                        "in": "query",
                         "name": "customer",
                         "schema": {
                             "type": "string",
@@ -7158,6 +7171,136 @@
                 "responses": {
                     "204": {
                         "description": "No response body"
+                    }
+                }
+            }
+        },
+        "/api/v1/tasks/{id}/complete/": {
+            "post": {
+                "operationId": "tasks_complete_create",
+                "description": "Marks the task done and sets what it bills: nothing, fixed hours or its time\nentries.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "description": "Ein UUID-String, der task identifiziert.",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "tasks"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CompleteTaskRequest"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CompleteTaskRequest"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CompleteTaskRequest"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Task"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/tasks/billable/": {
+            "get": {
+                "operationId": "tasks_billable_list",
+                "description": "The customer's completed tasks with fixed hours that no invoice bills yet.",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "customer",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "query",
+                        "name": "date_from",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "date_to",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "invoice",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "description": "A draft being edited"
+                    },
+                    {
+                        "in": "query",
+                        "name": "project",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "tags": [
+                    "tasks"
+                ],
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/Task"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
                     }
                 }
             }
@@ -7881,6 +8024,21 @@
                         "schema": {
                             "type": "string",
                             "format": "date-time"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "task",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "task__isnull",
+                        "schema": {
+                            "type": "boolean"
                         }
                     },
                     {
@@ -9477,6 +9635,24 @@
                     "name"
                 ]
             },
+            "BillingEnum": {
+                "enum": [
+                    "none",
+                    "fixed",
+                    "entries"
+                ],
+                "type": "string",
+                "description": "* `none` - Not billed\n* `fixed` - Fixed hours\n* `entries` - Time entries"
+            },
+            "BillingStatusEnum": {
+                "enum": [
+                    "none",
+                    "open",
+                    "invoiced"
+                ],
+                "type": "string",
+                "description": "* `none` - none\n* `open` - open\n* `invoiced` - invoiced"
+            },
             "ChangePasswordRequest": {
                 "type": "object",
                 "properties": {
@@ -9994,6 +10170,30 @@
                     "thousands_separator"
                 ]
             },
+            "CompleteTaskRequest": {
+                "type": "object",
+                "properties": {
+                    "billing": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/BillingEnum"
+                            }
+                        ],
+                        "default": "none"
+                    },
+                    "fixed_hours": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,5}(?:\\.\\d{0,2})?$",
+                        "nullable": true
+                    },
+                    "completed_on": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
+                    }
+                }
+            },
             "ConsolidatePreview": {
                 "type": "object",
                 "properties": {
@@ -10101,6 +10301,12 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/TravelLineRequest"
+                        }
+                    },
+                    "tasks": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/TaskLineRequest"
                         }
                     },
                     "issue_date": {
@@ -10861,6 +11067,18 @@
                             "type": "string"
                         }
                     },
+                    "tasks": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Task"
+                        }
+                    },
+                    "task_texts": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        }
+                    },
                     "own_lines": {
                         "type": "array",
                         "items": {
@@ -10872,6 +11090,8 @@
                     "entries",
                     "group_by",
                     "own_lines",
+                    "task_texts",
+                    "tasks",
                     "texts",
                     "trip_texts",
                     "trips"
@@ -13737,6 +13957,11 @@
                         "nullable": true,
                         "description": "Covered by this support contract's included hours (excluded from normal consolidation)"
                     },
+                    "task": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
                     "start_datetime": {
                         "type": "string",
                         "format": "date-time"
@@ -13960,6 +14185,10 @@
                         "format": "date"
                     },
                     "visit_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "task_id": {
                         "type": "string",
                         "format": "uuid"
                     }
@@ -14430,6 +14659,49 @@
                         "maximum": 2147483647,
                         "minimum": 0
                     },
+                    "billing": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/BillingEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "fixed_hours": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,5}(?:\\.\\d{0,2})?$",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "completed_on": {
+                        "type": "string",
+                        "format": "date",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "invoice": {
+                        "type": "string",
+                        "format": "uuid",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "invoice_number": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "logged_minutes": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "billing_status": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/BillingStatusEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
                     "created_at": {
                         "type": "string",
                         "format": "date-time",
@@ -14442,12 +14714,36 @@
                     }
                 },
                 "required": [
+                    "billing",
+                    "billing_status",
+                    "completed_on",
                     "created_at",
                     "customer_name",
+                    "fixed_hours",
                     "id",
+                    "invoice",
+                    "invoice_number",
+                    "logged_minutes",
                     "project_name",
                     "title",
                     "updated_at"
+                ]
+            },
+            "TaskLineRequest": {
+                "type": "object",
+                "properties": {
+                    "task_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "description": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
+                    }
+                },
+                "required": [
+                    "task_id"
                 ]
             },
             "TaskRequest": {
@@ -14706,6 +15002,23 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "task": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "task_number": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "task_title": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "task_billing": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "invoice_number": {
                         "type": "string",
                         "readOnly": true
@@ -14797,6 +15110,9 @@
                     "is_running",
                     "project_name",
                     "start_datetime",
+                    "task_billing",
+                    "task_number",
+                    "task_title",
                     "updated_at"
                 ]
             },
@@ -14864,6 +15180,11 @@
                         "format": "uuid",
                         "nullable": true,
                         "description": "Covered by this support contract's included hours (excluded from normal consolidation)"
+                    },
+                    "task": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
                     },
                     "start_datetime": {
                         "type": "string",

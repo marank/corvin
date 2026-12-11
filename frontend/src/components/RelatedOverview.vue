@@ -198,7 +198,7 @@ const row =
         <router-link
           v-for="task in openTasks.slice(0, 5)"
           :key="task.id"
-          :to="`/tasks?${filter}`"
+          :to="`/tasks/${task.id}`"
           :class="row"
         >
           <span class="flex-1 min-w-0 truncate">{{ task.title }}</span>

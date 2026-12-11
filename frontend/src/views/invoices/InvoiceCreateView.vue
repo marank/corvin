@@ -50,6 +50,7 @@ import { useNotify } from '../../composables/useNotify'
 import { useUnsavedChanges } from '../../composables/useUnsavedChanges'
 import { tableStateKeys } from '../../tableStateKeys'
 import { useInvoiceTrips } from './useInvoiceTrips'
+import { useInvoiceTasks } from './useInvoiceTasks'
 import { lineItemUnitValues as units, eInvoiceFormatValues as formats } from '../../utils/enums'
 
 const { t } = useI18n()
@@ -142,6 +143,7 @@ const created = ref(false)
 const billed = ref<TimeEntry[]>([])
 const billedIds = computed(() => billed.value.map((entry) => entry.id))
 const trips = useInvoiceTrips()
+const tasks = useInvoiceTasks()
 const groupBy = ref('day')
 const groupByOptions = computed(() =>
   ['entry', 'day', 'project'].map((value) => ({ value, label: t(`invoices.groupBys.${value}`) })),
@@ -190,6 +192,7 @@ watch(customerId, async (value) => {
   // Lines bill the previous customer's entries.
   billed.value = []
   trips.billed.value = []
+  tasks.billed.value = []
   texts.value = {}
   await loadCustomer(value)
 })
@@ -244,7 +247,8 @@ async function loadDraft(id: string) {
   billed.value = state.entries
   draftEntries.value = state.entries
   trips.billed.value = state.trips
-  texts.value = { ...state.texts, ...state.trip_texts }
+  tasks.billed.value = state.tasks
+  texts.value = { ...state.texts, ...state.trip_texts, ...state.task_texts }
   ownLines.value = state.own_lines.map((line) => ({
     id: crypto.randomUUID(),
     description: line.description,
@@ -329,7 +333,8 @@ function matchesFilter(entry: TimeEntry) {
 }
 const offeredEntries = computed(() =>
   [...openEntries.value, ...draftEntries.value.filter(matchesFilter)]
-    .filter((entry) => !billedIds.value.includes(entry.id))
+    // A task with fixed hours bills instead of its entries.
+    .filter((entry) => !billedIds.value.includes(entry.id) && entry.task_billing !== 'fixed')
     .sort((a, b) => a.start_datetime.localeCompare(b.start_datetime)),
 )
 const pickedMinutes = computed(() =>
@@ -379,15 +384,18 @@ async function loadOpenEntries() {
   picked.value = new Set(offeredEntries.value.map((entry) => entry.id))
 }
 
+// Open trips and tasks with fixed hours.
 function loadOpenTrips() {
   if (!customerId.value) return
-  void trips.load({
+  const filters = {
     customer: customerId.value,
     project: fetchProjectId.value,
     dateFrom: dateFrom.value,
     dateTo: dateTo.value,
     invoice: invoiceId,
-  })
+  }
+  void trips.load(filters)
+  void tasks.load(filters)
 }
 
 watch([fetchProjectId, dateFrom, dateTo], () => {
@@ -408,6 +416,7 @@ function takeOver() {
     ...offeredEntries.value.filter((entry) => picked.value.has(entry.id)),
   ]
   trips.takeOver()
+  tasks.takeOver()
   fetchModal.value?.close()
 }
 
@@ -419,6 +428,7 @@ const previewRequestBody = computed<ConsolidateRequest | null>(() => {
     // Always a list: omitted would mean every open entry.
     entry_ids: billedIds.value,
     travel: trips.specs(texts.value),
+    tasks: tasks.specs(texts.value),
     group_by: groupBy.value,
     // Omitted (none chosen): the default, or what a draft has.
     ...(taxRuleId.value ? { tax_rule_id: taxRuleId.value } : {}),
@@ -446,7 +456,10 @@ watch(
     clearTimeout(previewTimer)
     if (
       !value ||
-      (!value.entry_ids?.length && !value.extra_lines?.length && !value.travel?.length)
+      (!value.entry_ids?.length &&
+        !value.extra_lines?.length &&
+        !value.travel?.length &&
+        !value.tasks?.length)
     ) {
       preview.value = null
       previewError.value = ''
@@ -475,10 +488,10 @@ async function loadPreview(value: ConsolidateRequest) {
   }
 }
 
-// Lines from entries and trips: generated, their text editable.
+// Lines from entries, tasks and trips: generated, their text editable.
 const entryLines = computed(() =>
   (preview.value?.lines ?? []).filter(
-    (line) => line.key && (line.entry_ids.length || line.visit_id),
+    (line) => line.key && (line.entry_ids.length > 0 || !!line.visit_id || !!line.task_id),
   ),
 )
 
@@ -493,15 +506,23 @@ function setLineText(key: string, value: string | undefined, generated: string) 
   texts.value = next
 }
 
-function removeEntryLine(key: string, entryIds: string[], visitId?: string) {
+type EntryLine = (typeof entryLines.value)[number]
+function removeEntryLine({
+  key,
+  entry_ids: entryIds,
+  visit_id: visitId,
+  task_id: taskId,
+}: EntryLine) {
   billed.value = billed.value.filter((entry) => !entryIds.includes(entry.id))
   if (visitId) trips.remove(visitId)
+  if (taskId) tasks.remove(taskId)
+  if (!key) return
   setLineText(key, undefined, '')
 }
 
 // Both kinds of lines in one table: generated ones first, then the user's own.
 type PositionRow =
-  | { id: string; entry: (typeof entryLines.value)[number]; own?: undefined }
+  | { id: string; entry: EntryLine; own?: undefined }
   | { id: string; entry?: undefined; own: OwnLine }
 const positionRows = computed<PositionRow[]>(() => [
   ...entryLines.value.map((entry) => ({ id: entry.key!, entry })),
@@ -509,7 +530,7 @@ const positionRows = computed<PositionRow[]>(() => [
 ])
 
 function removeLine(row: PositionRow) {
-  if (row.entry) removeEntryLine(row.entry.key!, row.entry.entry_ids, row.entry.visit_id)
+  if (row.entry) removeEntryLine(row.entry)
   else ownLines.value = ownLines.value.filter((line) => line.id !== row.own.id)
 }
 
@@ -534,6 +555,7 @@ const { markSaved } = useUnsavedChanges(
     groupBy: groupBy.value,
     billed: billedIds.value,
     trips: trips.billedIds.value,
+    tasks: tasks.billedIds.value,
     texts: texts.value,
     own: ownLines.value,
   })),
@@ -575,6 +597,7 @@ const canCreate = computed(
     !previewError.value &&
     (!!createBody.value.entry_lines?.length ||
       !!createBody.value.travel?.length ||
+      !!createBody.value.tasks?.length ||
       !!createBody.value.extra_lines?.length),
 )
 
@@ -1009,6 +1032,35 @@ async function create() {
             /></template>
           </Column>
         </AppDataTable>
+        <template v-if="tasks.offered.value.length">
+          <h3 class="font-semibold mt-2">{{ t('tasks.title') }}</h3>
+          <AppDataTable
+            :rows="tasks.offered.value"
+            :state-key="tableStateKeys.invoiceSourceTasks"
+            @row-click="tasks.toggle"
+          >
+            <Column header-style="width: 3rem" :reorderable-column="false">
+              <template #body="{ data }"
+                ><Checkbox
+                  :model-value="tasks.picked.value.has(data.id)"
+                  binary
+                  :pt="stopRowClick"
+                  @update:model-value="tasks.toggle(data)"
+              /></template>
+            </Column>
+            <Column field="completed_on" :header="t('common.date')"
+              ><template #body="{ data }"
+                ><AppDateTimeDisplay :value="data.completed_on" /></template
+            ></Column>
+            <Column field="number" :header="t('common.numberShort')" />
+            <Column class="app-text" field="title" :header="t('tasks.task')" />
+            <Column class="app-num" field="fixed_hours" :header="t('tasks.fixedHours')">
+              <template #body="{ data }"
+                ><AppDurationDisplay :minutes="data.fixed_hours * 60"
+              /></template>
+            </Column>
+          </AppDataTable>
+        </template>
         <template v-if="trips.offered.value.length">
           <h3 class="font-semibold mt-2">{{ t('travel.trips') }}</h3>
           <AppDataTable
