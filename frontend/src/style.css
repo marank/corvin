@@ -23,6 +23,8 @@
 /* From here on the sidebar shows instead of the tile menu. */
 @theme {
   --breakpoint-nav: 56rem;
+  /* Density: Tailwind's spacing step (default 0.25rem), on top of the root size below. */
+  --spacing: 0.225rem;
 }
 
 @theme inline {
@@ -65,6 +67,14 @@
   .dark .app-card {
     border-color: var(--p-surface-800);
     background: var(--p-surface-900);
+  }
+}
+
+/* Density: everything sized in rem (text, Tailwind, PrimeVue) follows the root size. A
+   percentage keeps the browser's font setting. Phones keep 16px inputs (no zoom on focus). */
+@media (min-width: 40rem) {
+  html {
+    font-size: 93.75%;
   }
 }
 
@@ -232,7 +242,7 @@ body {
 
 /* Table density "comfortable" (toggle in AppDataTable's toolbar). */
 .app-table-comfortable .p-datatable-tbody > tr > td {
-  padding-block: 0.8125rem;
+  padding-block: 0.6875rem;
 }
 
 /* Rendered Markdown (AppMarkdown): reports in readable, compact prose. */

@@ -14,8 +14,15 @@ export const FlatPreset = definePreset(Aura, {
       xl: '0',
     },
   },
-  // Blue to match the logo (Aura defaults to emerald).
+  // Blue to match the logo (Aura defaults to emerald). Paddings tighter than Aura's for a
+  // denser look (with the root size and spacing step in style.css).
   semantic: {
+    formField: { paddingX: '0.625rem', paddingY: '0.375rem' },
+    list: {
+      option: { padding: '0.375rem 0.625rem' },
+      optionGroup: { padding: '0.375rem 0.625rem' },
+    },
+    overlay: { popover: { padding: '0.625rem' }, modal: { padding: '1rem' } },
     primary: {
       50: '{blue.50}',
       100: '{blue.100}',
@@ -31,17 +38,18 @@ export const FlatPreset = definePreset(Aura, {
     },
   },
   components: {
-    // Compact tables: quiet header, ~38px rows. Font size, casing and the
+    tabs: { tab: { padding: '0.75rem 1rem' } },
+    // Compact tables: quiet header, ~31px rows. Font size, casing and the
     // sort-icon visibility live in style.css (no tokens for those).
     datatable: {
       headerCell: {
-        padding: '0.5rem 0.75rem',
+        padding: '0.375rem 0.625rem',
         color: '{text.muted.color}',
         hoverColor: '{text.color}',
         selectedColor: '{primary.color}',
       },
       columnTitle: { fontWeight: '500' },
-      bodyCell: { padding: '0.5rem 0.75rem' },
+      bodyCell: { padding: '0.375rem 0.625rem' },
       sortIcon: { size: '0.75rem' },
       colorScheme: {
         light: {
