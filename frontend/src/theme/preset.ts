@@ -15,14 +15,18 @@ export const FlatPreset = definePreset(Aura, {
     },
   },
   // Blue to match the logo (Aura defaults to emerald). Paddings tighter than Aura's for a
-  // denser look (with the root size and spacing step in style.css).
+  // denser look (with the spacing step in style.css).
   semantic: {
-    formField: { paddingX: '0.625rem', paddingY: '0.375rem' },
-    list: {
-      option: { padding: '0.375rem 0.625rem' },
-      optionGroup: { padding: '0.375rem 0.625rem' },
+    formField: {
+      paddingX: '0.625rem',
+      paddingY: '0.375rem',
+      sm: { paddingX: '0.5rem', paddingY: '0.25rem' },
     },
-    overlay: { popover: { padding: '0.625rem' }, modal: { padding: '1rem' } },
+    list: {
+      option: { padding: '0.4375rem 0.6875rem' },
+      optionGroup: { padding: '0.4375rem 0.6875rem' },
+    },
+    overlay: { popover: { padding: '0.6875rem' }, modal: { padding: '1.125rem' } },
     primary: {
       50: '{blue.50}',
       100: '{blue.100}',
@@ -38,18 +42,20 @@ export const FlatPreset = definePreset(Aura, {
     },
   },
   components: {
-    tabs: { tab: { padding: '0.75rem 1rem' } },
-    // Compact tables: quiet header, ~31px rows. Font size, casing and the
+    tabs: { tab: { padding: '0.875rem 1.0625rem' } },
+    // A thinner frame around the segmented control's selection: as high as an input.
+    togglebutton: { root: { padding: '0.125rem' } },
+    // Compact tables: quiet header, ~35px rows. Font size, casing and the
     // sort-icon visibility live in style.css (no tokens for those).
     datatable: {
       headerCell: {
-        padding: '0.375rem 0.625rem',
+        padding: '0.4375rem 0.6875rem',
         color: '{text.muted.color}',
         hoverColor: '{text.color}',
         selectedColor: '{primary.color}',
       },
       columnTitle: { fontWeight: '500' },
-      bodyCell: { padding: '0.375rem 0.625rem' },
+      bodyCell: { padding: '0.4375rem 0.6875rem' },
       sortIcon: { size: '0.75rem' },
       colorScheme: {
         light: {

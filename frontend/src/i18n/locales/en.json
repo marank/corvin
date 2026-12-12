@@ -201,7 +201,8 @@
     "unlink": "Unlink",
     "parent": "Parent task",
     "subtasks": "Subtasks",
-    "openParent": "Open parent task"
+    "openParent": "Open parent task",
+    "noDescription": "No description"
   },
   "time": {
     "title": "Time tracking",

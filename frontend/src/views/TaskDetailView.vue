@@ -250,7 +250,10 @@ async function unlink(entry: TimeEntry) {
             />
           </template>
           <template #report="{ fill }">
-            <AppMarkdown v-if="done" :source="form.description ?? ''" class="p-1" />
+            <template v-if="done">
+              <AppMarkdown v-if="form.description" :source="form.description" class="p-1" />
+              <p v-else class="p-1 text-sm text-surface-500">{{ t('tasks.noDescription') }}</p>
+            </template>
             <AppMarkdownEditor
               v-else
               :model-value="form.description ?? ''"

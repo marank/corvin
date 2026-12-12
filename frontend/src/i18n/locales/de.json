@@ -201,7 +201,8 @@
     "unlink": "Lösen",
     "parent": "Übergeordnete Aufgabe",
     "subtasks": "Unteraufgaben",
-    "openParent": "Übergeordnete Aufgabe öffnen"
+    "openParent": "Übergeordnete Aufgabe öffnen",
+    "noDescription": "Keine Beschreibung"
   },
   "time": {
     "title": "Zeiterfassung",

@@ -258,7 +258,7 @@ function toggleDone(task: Task) {
       <Column
         field="billing_status"
         :header="t('tasks.billing')"
-        header-style="width: 8.5rem"
+        header-style="width: 10.5rem"
         :sortable="false"
       >
         <template #body="{ data }"

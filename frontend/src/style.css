@@ -23,8 +23,8 @@
 /* From here on the sidebar shows instead of the tile menu. */
 @theme {
   --breakpoint-nav: 56rem;
-  /* Density: Tailwind's spacing step (default 0.25rem), on top of the root size below. */
-  --spacing: 0.225rem;
+  /* Density: Tailwind's spacing step (default 0.25rem). */
+  --spacing: 0.2375rem;
 }
 
 @theme inline {
@@ -70,11 +70,18 @@
   }
 }
 
-/* Density: everything sized in rem (text, Tailwind, PrimeVue) follows the root size. A
-   percentage keeps the browser's font setting. Phones keep 16px inputs (no zoom on focus). */
-@media (min-width: 40rem) {
-  html {
-    font-size: 93.75%;
+/* Dense form controls: 14px text like the tables (PrimeVue sets 1rem, no token), ~32px high. Phones keep
+   16px so iOS doesn't zoom on focus. */
+@layer components {
+  @media (min-width: 40rem) {
+    .p-inputtext,
+    .p-textarea,
+    .p-select-label,
+    .p-button,
+    .p-togglebutton {
+      font-size: 0.875rem;
+      line-height: 1.25rem;
+    }
   }
 }
 
@@ -242,7 +249,7 @@ body {
 
 /* Table density "comfortable" (toggle in AppDataTable's toolbar). */
 .app-table-comfortable .p-datatable-tbody > tr > td {
-  padding-block: 0.6875rem;
+  padding-block: 0.75rem;
 }
 
 /* Rendered Markdown (AppMarkdown): reports in readable, compact prose. */

@@ -123,23 +123,25 @@ async function logout() {
 
 <template>
   <div class="flex h-full">
-    <!-- Sidebar (from the nav breakpoint on) -->
+    <!-- Sidebar (from the nav breakpoint on), in px: it keeps its size whatever the density. -->
     <aside
-      class="hidden nav:flex w-56 shrink-0 flex-col border-r border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-900"
+      class="hidden nav:flex w-[224px] shrink-0 flex-col border-r border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-900"
     >
-      <div class="h-14 flex items-center px-4 border-b border-surface-200 dark:border-surface-800">
+      <div
+        class="h-[56px] flex items-center px-[16px] border-b border-surface-200 dark:border-surface-800"
+      >
         <AppLogo />
       </div>
-      <nav ref="sidebarNav" class="relative flex-1 overflow-y-auto py-2">
+      <nav ref="sidebarNav" class="relative flex-1 overflow-y-auto py-[8px]">
         <div
-          class="absolute left-0 z-10 w-0.5 bg-primary transition-all duration-200 ease-out"
+          class="absolute left-0 z-10 w-[2px] bg-primary transition-all duration-200 ease-out"
           :style="indicatorStyle"
         />
         <router-link
           v-for="item in items"
           :key="item.to"
           :to="item.to"
-          class="relative flex items-center gap-3 px-4 py-2.5 text-sm"
+          class="relative flex items-center gap-[12px] px-[16px] py-[10px] text-[14px]"
           :class="
             isActive(item.to, item.exact)
               ? 'sidebar-active-item text-primary font-medium bg-primary/10'
@@ -190,7 +192,7 @@ async function logout() {
     <div class="flex-1 flex flex-col min-w-0">
       <!-- Topbar -->
       <header
-        class="h-14 shrink-0 flex items-center gap-2 px-3 lg:px-5 border-b border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-900"
+        class="h-[56px] shrink-0 flex items-center gap-2 px-3 lg:px-5 border-b border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-900"
       >
         <AppIconButton
           icon="iconify lucide--menu"

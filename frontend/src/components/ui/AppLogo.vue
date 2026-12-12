@@ -6,12 +6,13 @@ withDefaults(defineProps<{ size?: 'md' | 'lg' }>(), { size: 'md' })
 const { t } = useI18n()
 </script>
 
+<!-- The small logo is sized in px, like the sidebar it heads. -->
 <template>
-  <span class="inline-flex items-center" :class="size === 'lg' ? 'gap-3' : 'gap-2'">
+  <span class="inline-flex items-center" :class="size === 'lg' ? 'gap-3' : 'gap-[8px]'">
     <svg
       viewBox="4 4 56 56"
       class="w-auto"
-      :class="size === 'lg' ? 'h-8' : 'h-5'"
+      :class="size === 'lg' ? 'h-8' : 'h-[20px]'"
       aria-hidden="true"
     >
       <path d="M32 4L60 32H26V4.646Z" class="fill-cyan-400 dark:fill-cyan-300" />
@@ -24,7 +25,7 @@ const { t } = useI18n()
     </svg>
     <span
       class="font-brand font-semibold leading-none"
-      :class="size === 'lg' ? 'text-3xl' : 'text-xl'"
+      :class="size === 'lg' ? 'text-3xl' : 'text-[20px]'"
     >
       {{ t('app.title') }}
     </span>

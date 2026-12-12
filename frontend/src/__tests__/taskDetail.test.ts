@@ -191,6 +191,13 @@ describe('TaskDetailView', () => {
     expect(screen.input(t('tasks.task')).value).toBe('Recherche')
   })
 
+  it('says when a finished task has no description', async () => {
+    backend({ status: 'done', completed_on: '2026-11-20', description: '' })
+    await open()
+    await click(screen.button(t('time.description')))
+    expect(screen.text()).toContain(t('tasks.noDescription'))
+  })
+
   it('reopens a finished task', async () => {
     const { api } = backend({ status: 'done', completed_on: '2026-11-20' })
     api.patch('/tasks/t1/', (call) => task({ id: 't1', ...(call.body as Partial<Task>) }))
