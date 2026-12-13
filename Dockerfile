@@ -22,7 +22,7 @@ RUN pnpm run build
 
 # --- project: build stages ---
 # uv, only to install the backend's packages; a stage of its own so Dependabot sees the pin.
-FROM ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af AS uv
+FROM ghcr.io/astral-sh/uv:0.13.15@sha256:9e1afff0fa28872489c48436636abdb8b81f1a7cb4ad2052e73cb28b834f0027 AS uv
 # --- end ---
 
 # --- 2. Runtime: supervisord → nginx + gunicorn/Django; the same image runs the worker -
