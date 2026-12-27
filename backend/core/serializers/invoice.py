@@ -52,9 +52,7 @@ class InvoiceSerializer(NumberedSerializer[Invoice]):
     def get_fields(self) -> dict[str, Field[Any, Any, Any, Any]]:
         fields = super().get_fields()
         contact_ids = cast(serializers.ManyRelatedField, fields["contact_ids"])
-        # drf-stubs declare `queryset` as `QuerySet | Manager`; mypy then treats the
-        # assignment as a Manager descriptor call.
-        contact_ids.child_relation.queryset = self.owned(Contact.objects.all())  # type: ignore[arg-type]  # see above
+        contact_ids.child_relation.queryset = self.owned(Contact.objects.all())
         return fields
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
