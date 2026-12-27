@@ -27,11 +27,9 @@ def finalized_invoices() -> QuerySet[Invoice]:
     return Invoice.objects.filter(Q(status__in=FINALIZED_STATUSES) | Q(id__in=archived))
 
 
-def number_locked_annotation(model: type[OwnedModel]) -> Exists | None:
-    """`Exists` for annotating querysets of a lockable model; None for models that never lock."""
-    link = INVOICE_LINKS.get(model.__name__)
-    if link is None:
-        return None
+def number_locked_annotation(model: type[OwnedModel]) -> Exists:
+    """`Exists` for annotating querysets of a lockable model (a key of `INVOICE_LINKS`)."""
+    link = INVOICE_LINKS[model.__name__]
     return Exists(finalized_invoices().filter(**{link: OuterRef("pk")}))
 
 
